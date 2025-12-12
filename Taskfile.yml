@@ -1,0 +1,41 @@
+version: "3"
+env:
+  PGM_NAME: bagels_rs
+tasks:
+  build:
+    deps: [fmt, clippy]
+    cmds:
+      - cargo build --release
+  clippy:
+    cmds:
+      - cargo clippy
+  fmt:
+    cmds:
+      - cargo fmt
+  test:
+    cmds:
+      - cargo test
+  bench:
+    cmds:
+      - cargo bench
+  loc:
+    cmds:
+      - tokei . --exclude vendor
+  run:
+    deps: [build]
+    cmds:
+      - target/release/$PGM_NAME
+  run:debug:
+    cmds:
+      - cargo build
+      - RUST_LOG=debug target/debug/$PGM_NAME
+  install:
+    deps: [build]
+    cmds:
+      - cp target/release/$PGM_NAME ~/bin/$PGM_NAME
+  typo:
+    cmds:
+      - typos src/**/*.rs
+  typo:fix:
+    cmds:
+      - typos -w src/**/*.rs
