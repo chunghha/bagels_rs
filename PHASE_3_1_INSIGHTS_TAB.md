@@ -167,11 +167,46 @@ App state management infrastructure complete and tested. Ready for Phase 3.1b (U
 
 ---
 
+## Part 3: UI Rendering ✅
+
+**Status**: Complete
+
+### Rendering Implementation
+1. **render_insights()** - Main insights view with sub-tabs
+   - Displays Spending, Trends, Budgets tabs
+   - Dispatches to appropriate sub-view based on `insights_sub_tab`
+   - Shows highlighted active tab with Ghost in the Shell styling
+
+2. **render_insights_spending()** - Spending breakdown by category
+   - Displays top 10 categories by amount
+   - Shows category name, bar chart, amount in $, percentage of total
+   - Uses cached `spending_data` if available, falls back to calculation from recent_records
+   - Displays selected month in title
+   - Handles empty data gracefully
+
+3. **render_insights_trends()** - Placeholder for monthly trends
+   - Shows "Trends view coming soon..."
+   - Ready for Phase 3.2 implementation
+
+4. **render_insights_budgets()** - Placeholder for budget comparison
+   - Shows "Budget comparison view coming soon..."
+   - Ready for Phase 3.3 implementation
+
+### Input Handler Updates (main.rs)
+1. **Shift+Tab (BackTab)** - Navigate between insights sub-tabs
+2. **'r' key** - Refresh insights data (currently refreshes spending view)
+
+### Test Coverage
+1 new UI test: `test_spending_data_display_formatting`
+- Verifies data loading
+- Tests percentage calculations
+- Validates display format correctness
+
 ## Sign-Off
 
-**Phase 3.1a: APP STATE - COMPLETE ✅**
+**Phase 3.1: INSIGHTS TAB - COMPLETE ✅**
 
 Date: Dec 16, 2025
-Tests: 33/33 Passing
+Tests: 35/35 Passing (22 integration + 5 ui + 7 validation + 1 unit)
 Code Quality: CLEAN
-Status: Ready for Phase 3.1b (Rendering)
+Status: Ready for Phase 3.2 (Trends Tab)
