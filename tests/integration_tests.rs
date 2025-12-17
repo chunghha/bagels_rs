@@ -1062,3 +1062,66 @@ fn test_app_validate_record_valid() {
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].0.date, "2025-01-15");
 }
+
+/// Test: Budget validation - invalid amount rejected
+#[test]
+fn test_app_validate_budget_invalid_amount() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Invalid amount should fail
+    let result = app.validate_and_create_budget("Food Budget", 1, "not_a_number", "monthly");
+    assert!(result.is_err());
+    if let Err(e) = result {
+        assert!(e.contains("Invalid amount"));
+    }
+}
+
+/// Test: Budget validation - invalid period rejected
+#[test]
+fn test_app_validate_budget_invalid_period() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Invalid period should fail
+    let result = app.validate_and_create_budget("Food Budget", 1, "1000", "weekly");
+    assert!(result.is_err());
+    if let Err(e) = result {
+        assert!(e.contains("Period must be"));
+    }
+}
+
+/// Test: Budget validation - valid budget accepted
+#[test]
+fn test_app_validate_budget_valid() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Create category first
+    let category_id = app.db.create_category("Food", None).unwrap();
+
+    // Valid budget should succeed
+    let result = app.validate_and_create_budget("Food Budget", category_id, "500.00", "monthly");
+    assert!(result.is_ok());
+
+    // Verify budget was created
+    let budgets = app.db.get_budgets().unwrap();
+    assert_eq!(budgets.len(), 1);
+    assert_eq!(budgets[0].category_id, Some(category_id));
+    assert_eq!(budgets[0].amount, 50000); // 500.00 in cents
+}

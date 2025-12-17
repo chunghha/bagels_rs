@@ -499,4 +499,37 @@ impl App {
             .map(|_| ())
             .map_err(|e| format!("Failed to create record: {}", e))
     }
+
+    /// Validate and create budget
+    pub fn validate_and_create_budget(
+        &mut self,
+        name: &str,
+        category_id: i64,
+        amount_str: &str,
+        period: &str,
+    ) -> Result<(), String> {
+        // Validate name
+        if name.trim().is_empty() {
+            return Err("Budget name is required".to_string());
+        }
+
+        if name.len() > 50 {
+            return Err("Budget name must be 50 characters or less".to_string());
+        }
+
+        // Validate amount
+        let amount =
+            super::validators::validate_amount(amount_str).map_err(|e| format!("{}", e))?;
+
+        // Validate period
+        if !matches!(period, "monthly" | "yearly" | "quarterly") {
+            return Err("Period must be: monthly, yearly, or quarterly".to_string());
+        }
+
+        // Create budget
+        self.db
+            .create_budget(name, Some(category_id), amount, period)
+            .map(|_| ())
+            .map_err(|e| format!("Failed to create budget: {}", e))
+    }
 }
