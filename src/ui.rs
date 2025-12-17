@@ -1,7 +1,7 @@
 use crate::app::{ActiveModal, App, CurrentTab, InsightsSubTab, ManagerSubTab};
 use ratatui::{
     Frame,
-    layout::{Constraint, Direction, Layout, Rect},
+    layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Cell, Clear, Padding, Paragraph, Row, Table, Tabs},
@@ -736,32 +736,39 @@ fn render_budgets_list(f: &mut Frame, app: &App, area: Rect) {
 
 fn render_footer(f: &mut Frame, app: &App, area: Rect) {
     let hints = match app.current_tab {
-        CurrentTab::Home => "Tab: Switch View | n: New Record | q: Quit",
-        CurrentTab::Manager => "Tab: Switch View | Shift+Tab: Sub-Tab | a: Add | q: Quit",
-        CurrentTab::Insights => "Tab: Switch View | q: Quit",
+        CurrentTab::Home => "Tab: Switch View | n: New Record | t: Theme | ←/→: Month | q: Quit",
+        CurrentTab::Manager => {
+            "Tab: Switch View | Shift+Tab: Sub-Tab | a: Add | t: Theme | q: Quit"
+        }
+        CurrentTab::Insights => "Tab: Switch View | t: Theme | ←/→: Month | q: Quit",
     };
-    let p = Paragraph::new(Line::from(vec![
-        Span::raw(hints),
-        Span::raw(
-            " ".repeat(
-                area.width
-                    .saturating_sub(hints.len() as u16 + app.theme.name.len() as u16 + 4)
-                    as usize,
-            ),
-        ),
-        Span::styled(
-            format!("Theme: {}", app.theme.name),
-            Style::default().fg(app.theme.accent()),
-        ),
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .padding(Padding::horizontal(1))
+        .style(Style::default().fg(app.theme.foreground()));
+
+    let inner_area = block.inner(area);
+    f.render_widget(block, area);
+
+    let footer_chunks = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([
+            Constraint::Min(0),     // Hints
+            Constraint::Length(30), // Theme Name
+        ])
+        .split(inner_area);
+
+    let hints_p = Paragraph::new(Line::from(Span::raw(hints)))
+        .style(Style::default().fg(app.theme.muted_foreground()));
+
+    let theme_p = Paragraph::new(Line::from(vec![
+        Span::styled("Theme: ", Style::default().fg(app.theme.muted_foreground())),
+        Span::styled(&app.theme.name, Style::default().fg(app.theme.accent())),
     ]))
-    .style(Style::default().fg(app.theme.muted_foreground()))
-    .block(
-        Block::default()
-            .borders(Borders::ALL)
-            .padding(Padding::horizontal(1))
-            .style(Style::default().fg(app.theme.foreground())),
-    );
-    f.render_widget(p, area);
+    .alignment(Alignment::Right);
+
+    f.render_widget(hints_p, footer_chunks[0]);
+    f.render_widget(theme_p, footer_chunks[1]);
 }
 
 // Insights View
@@ -1052,10 +1059,25 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
     }
 
     // Build budget lines with progress bars
-    let bar_width = (area.width as usize).saturating_sub(50);
-    let budget_lines: Vec<Line> = app
-        .budget_comparisons
-        .iter()
+    // Inner width = area.width - 2 (borders) - 2 (padding)
+    let inner_width = (area.width as usize).saturating_sub(4);
+    // Data columns: Name (30) + Space (1) + % (6) + Space (1) + Status (9) + Space (1) + Amount (18) = 66
+    let bar_width = inner_width.saturating_sub(66).max(10);
+    // Deduplicate budget comparisons in the view (for identical definitions)
+    let mut unique_budgets: Vec<&crate::models::BudgetComparison> = Vec::new();
+    for budget in &app.budget_comparisons {
+        if !unique_budgets.iter().any(|b| {
+            b.budget_name == budget.budget_name
+                && b.category_name == budget.category_name
+                && b.budget_limit == budget.budget_limit
+                && b.period == budget.period
+        }) {
+            unique_budgets.push(budget);
+        }
+    }
+
+    let budget_lines: Vec<Line> = unique_budgets
+        .into_iter()
         .map(|budget| {
             // Calculate percentage
             let percentage = match budget.budget_limit > 0 {
@@ -1082,17 +1104,34 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
             let bar = "█".repeat(bar_len);
             let empty = "░".repeat(bar_width.saturating_sub(bar_len));
 
+            // Period indicator
+            let period_indicator = match budget.period.to_lowercase().as_str() {
+                "monthly" => "🔄 ",
+                "yearly" => "📅 ",
+                "weekly" => "📅 ",
+                _ => "",
+            };
+
             // Budget name (with category if available)
             let budget_label = match budget.category_name.as_ref() {
-                Some(cat) if cat == "Uncategorized" => budget.budget_name.clone(),
-                Some(cat) => format!("{} ({})", budget.budget_name, cat),
-                None => budget.budget_name.clone(),
+                Some(cat) if cat == "Uncategorized" => {
+                    format!("{}{}", period_indicator, budget.budget_name)
+                }
+                Some(cat) => format!("{}{}({})", period_indicator, budget.budget_name, cat),
+                None => format!("{}{}", period_indicator, budget.budget_name),
             };
 
             Line::from(vec![
                 // Budget name
                 Span::styled(
-                    format!("{:<20}", budget_label.chars().take(20).collect::<String>()),
+                    format!(
+                        "{:<30}",
+                        if budget_label.len() > 30 {
+                            format!("{}...", &budget_label[..27])
+                        } else {
+                            budget_label
+                        }
+                    ),
                     Style::default().fg(app.theme.info()),
                 ),
                 // Progress bar
@@ -1112,7 +1151,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
                 // Amount info
                 Span::styled(
                     format!(
-                        " ${:>6.2}/${:>6.2}",
+                        " ${:>7.2}/${:>7.2}",
                         budget.actual_spending as f64 / 100.0,
                         budget.budget_limit as f64 / 100.0
                     ),
@@ -1126,13 +1165,29 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
     let header = vec![
         Line::from(vec![
             Span::styled(
-                "Budget",
+                format!("{:<30}", "Budget"),
                 Style::default()
                     .fg(app.theme.info())
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("              Progress"),
-            Span::raw("                    Status      Amount"),
+            Span::styled(
+                format!("{:<width$}", "Progress", width = bar_width + 8),
+                Style::default()
+                    .fg(app.theme.foreground())
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                format!("{:<10}", "Status"),
+                Style::default()
+                    .fg(app.theme.foreground())
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                "Amount",
+                Style::default()
+                    .fg(app.theme.foreground())
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(vec![Span::styled(
             "─".repeat((area.width as usize).saturating_sub(1)),
@@ -1158,7 +1213,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
 
     // Add footer
     all_lines.push(Line::from(vec![Span::styled(
-        "─".repeat((area.width as usize).saturating_sub(1)),
+        "─".repeat(inner_width),
         Style::default().fg(app.theme.border()),
     )]));
 
@@ -1203,7 +1258,10 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .padding(Padding::horizontal(1))
-            .title("Budget Progress - Use 'r' to refresh")
+            .title(format!(
+                "Budget Progress ({}) - ←/→: Switch Month",
+                app.selected_month
+            ))
             .style(Style::default().fg(app.theme.foreground())),
     );
     f.render_widget(chart, area);

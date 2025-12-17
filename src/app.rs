@@ -1,5 +1,5 @@
 use crate::db::Database;
-use chrono::{Datelike, Local};
+use chrono::{Datelike, Local, Months, NaiveDate};
 use std::time::{Duration, Instant};
 
 pub enum CurrentTab {
@@ -143,6 +143,16 @@ impl App {
     #[allow(dead_code)]
     pub fn on_tick(&mut self) {
         // Refresh data periodically or on demand
+    }
+
+    /// Refresh all data from database
+    pub fn refresh_all(&mut self) {
+        self.load_data();
+        let _ = self.load_dashboard_data();
+        let month = self.selected_month.clone();
+        self.refresh_spending_data(&month);
+        self.refresh_trend_data();
+        self.refresh_budget_data(&month);
     }
 
     pub fn init_theme(&mut self) {
@@ -419,6 +429,26 @@ impl App {
         // Fetch from database
         if let Ok(comparisons) = self.db.get_budget_comparisons(&start_date, &end_date) {
             self.budget_comparisons = comparisons;
+        }
+    }
+
+    pub fn next_month(&mut self) {
+        if let Ok(date) =
+            NaiveDate::parse_from_str(&format!("{}-01", self.selected_month), "%Y-%m-%d")
+        {
+            let next_month = date + Months::new(1);
+            self.selected_month = next_month.format("%Y-%m").to_string();
+            self.refresh_all();
+        }
+    }
+
+    pub fn prev_month(&mut self) {
+        if let Ok(date) =
+            NaiveDate::parse_from_str(&format!("{}-01", self.selected_month), "%Y-%m-%d")
+        {
+            let prev_month = date - Months::new(1);
+            self.selected_month = prev_month.format("%Y-%m").to_string();
+            self.refresh_all();
         }
     }
 
@@ -748,8 +778,21 @@ impl App {
             .get_budget_comparisons(&start, &end)
             .map_err(|e| format!("Failed to fetch budget comparisons: {}", e))?;
 
-        let alerts: Vec<crate::models::BudgetAlert> = comparisons
-            .iter()
+        // Deduplicate comparisons so we don't show multiple alerts for identical budget definitions
+        let mut unique_comparisons: Vec<crate::models::BudgetComparison> = Vec::new();
+        for comp in comparisons {
+            if !unique_comparisons.iter().any(|c| {
+                c.budget_name == comp.budget_name
+                    && c.category_name == comp.category_name
+                    && c.budget_limit == comp.budget_limit
+                    && c.period == comp.period
+            }) {
+                unique_comparisons.push(comp);
+            }
+        }
+
+        let alerts: Vec<crate::models::BudgetAlert> = unique_comparisons
+            .into_iter()
             .map(|comp| {
                 let percentage = match comp.budget_limit > 0 {
                     true => (comp.actual_spending as f32 / comp.budget_limit as f32) * 100.0,

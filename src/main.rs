@@ -55,6 +55,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             // Create app and run TUI
             let mut app = App::new(db);
             app.init_theme(); // Initialize theme based on environment
+            app.refresh_all(); // Load data from DB
             let mut terminal = tui::init()?;
             run_app(&mut terminal, &mut app)?;
         }
@@ -136,6 +137,12 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                                 },
                                 _ => {}
                             }
+                        }
+                        KeyCode::Left => {
+                            app.prev_month();
+                        }
+                        KeyCode::Right => {
+                            app.next_month();
                         }
                         KeyCode::Char('i') => {
                             // Open import modal (only from Manager tab)
@@ -275,6 +282,14 @@ struct TransactionData {
 }
 
 fn load_test_data(db: &mut Database) -> Result<(), Box<dyn Error>> {
+    println!("Clearing old data...");
+    db.conn().execute("DELETE FROM splits", [])?;
+    db.conn().execute("DELETE FROM records", [])?;
+    db.conn().execute("DELETE FROM budgets", [])?;
+    db.conn().execute("DELETE FROM people", [])?;
+    db.conn().execute("DELETE FROM categories", [])?;
+    db.conn().execute("DELETE FROM accounts", [])?;
+
     load_people(db)?;
     load_accounts(db)?;
     load_categories(db)?;

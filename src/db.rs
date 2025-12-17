@@ -667,14 +667,16 @@ impl Database {
                 b.name,
                 COALESCE(c.name, 'Uncategorized'),
                 b.amount,
-                COALESCE(SUM(ABS(s.amount)), 0),
+                COALESCE((
+                    SELECT SUM(ABS(s.amount))
+                    FROM splits s
+                    JOIN records r ON s.record_id = r.id
+                    WHERE s.category_id = b.category_id
+                      AND r.date >= ?1 AND r.date <= ?2
+                ), 0),
                 b.period
              FROM budgets b
              LEFT JOIN categories c ON b.category_id = c.id
-             LEFT JOIN splits s ON s.category_id = b.category_id
-             LEFT JOIN records r ON s.record_id = r.id 
-                AND r.date >= ?1 AND r.date <= ?2
-             GROUP BY b.id
              ORDER BY b.name ASC",
         )?;
 
