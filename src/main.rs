@@ -5,6 +5,7 @@ mod models;
 mod theme;
 mod tui;
 mod ui;
+mod validators;
 
 use std::error::Error;
 use std::time::Duration;

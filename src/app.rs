@@ -456,4 +456,47 @@ impl App {
             .map(|_| ())
             .map_err(|e| format!("Failed to create person: {}", e))
     }
+
+    /// Validate and create record with splits
+    pub fn validate_and_create_record(
+        &mut self,
+        date: &str,
+        amount_str: &str,
+        note: &str,
+        account_id: i64,
+        category_id: i64,
+    ) -> Result<(), String> {
+        // Validate date format
+        super::validators::validate_date(date).map_err(|e| format!("{}", e))?;
+
+        // Validate amount
+        let amount =
+            super::validators::validate_amount(amount_str).map_err(|e| format!("{}", e))?;
+
+        // Validate note
+        if note.len() > 200 {
+            return Err("Note must be 200 characters or less".to_string());
+        }
+
+        // Create split
+        let split = crate::models::Split {
+            id: None,
+            record_id: 0,
+            category_id: Some(category_id),
+            account_id: Some(account_id),
+            amount,
+            memo: if note.is_empty() {
+                None
+            } else {
+                Some(note.to_string())
+            },
+            transfer_related_record_id: None,
+        };
+
+        // Create transaction (record + splits)
+        self.db
+            .create_transaction(date, None, None, vec![split])
+            .map(|_| ())
+            .map_err(|e| format!("Failed to create record: {}", e))
+    }
 }

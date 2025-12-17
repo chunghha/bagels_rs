@@ -961,3 +961,104 @@ fn test_app_clear_validation_on_input() {
     assert_eq!(app.validation_error, None);
     assert_eq!(app.validation_field, None);
 }
+
+/// Test: Record validation - invalid date rejected
+#[test]
+fn test_app_validate_record_invalid_date() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Invalid date format should fail
+    let result = app.validate_and_create_record("2025-13-01", "100", "Test", 1, 1);
+    assert!(result.is_err());
+    if let Err(e) = result {
+        assert!(e.contains("Invalid date") || e.contains("out of range"));
+    }
+}
+
+/// Test: Record validation - invalid amount rejected
+#[test]
+fn test_app_validate_record_invalid_amount() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Invalid amount should fail
+    let result = app.validate_and_create_record("2025-01-01", "not_a_number", "Test", 1, 1);
+    assert!(result.is_err());
+    if let Err(e) = result {
+        assert!(e.contains("Invalid amount") || e.contains("not a valid number"));
+    }
+}
+
+/// Test: Record validation - negative amount rejected
+#[test]
+fn test_app_validate_record_negative_amount() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Negative amount should fail
+    let result = app.validate_and_create_record("2025-01-01", "-100", "Test", 1, 1);
+    assert!(result.is_err());
+    if let Err(e) = result {
+        assert!(e.contains("negative"));
+    }
+}
+
+/// Test: Record validation - note too long rejected
+#[test]
+fn test_app_validate_record_note_too_long() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Note > 200 chars should fail
+    let long_note = "a".repeat(201);
+    let result = app.validate_and_create_record("2025-01-01", "100", &long_note, 1, 1);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("200 characters"));
+}
+
+/// Test: Record validation - valid record accepted
+#[test]
+fn test_app_validate_record_valid() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Create account and category first
+    let account_id = app.db.create_account("Checking", "checking").unwrap();
+    let category_id = app.db.create_category("Food", None).unwrap();
+
+    // Valid record should succeed
+    let result =
+        app.validate_and_create_record("2025-01-15", "25.50", "Groceries", account_id, category_id);
+    assert!(result.is_ok());
+
+    // Verify record was created
+    let records = app.db.get_recent_records(10).unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].0.date, "2025-01-15");
+}
