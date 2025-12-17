@@ -571,21 +571,138 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
 }
 
 fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
-    let content = if app.trend_data.is_empty() {
-        "No trend data available. Use 'r' to refresh."
+    if app.trend_data.is_empty() {
+        let paragraph = Paragraph::new("No trend data available. Use 'r' to refresh.")
+            .style(Style::default().fg(theme::MUTED_FOREGROUND))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("Monthly Trends")
+                    .style(Style::default().fg(theme::BORDER)),
+            );
+        f.render_widget(paragraph, area);
+        return;
+    }
+
+    // Calculate statistics
+    let total_spending: i64 = app.trend_data.iter().map(|t| t.total_spending).sum();
+    let avg_spending = if !app.trend_data.is_empty() {
+        total_spending / app.trend_data.len() as i64
     } else {
-        "Trends view coming soon..."
+        0
+    };
+    let max_spending = app
+        .trend_data
+        .iter()
+        .map(|t| t.total_spending)
+        .max()
+        .unwrap_or(1);
+
+    // Find trend direction (comparing last vs first)
+    let trend_direction = if app.trend_data.len() >= 2 {
+        let first = app.trend_data.first().unwrap().total_spending;
+        let last = app.trend_data.last().unwrap().total_spending;
+        if last > first {
+            "↑ Increasing"
+        } else if last < first {
+            "↓ Decreasing"
+        } else {
+            "→ Stable"
+        }
+    } else {
+        "→ N/A"
     };
 
-    let paragraph = Paragraph::new(content)
-        .style(Style::default().fg(theme::FOREGROUND))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title("Monthly Trends")
-                .style(Style::default().fg(theme::BORDER)),
-        );
-    f.render_widget(paragraph, area);
+    // Build trend lines
+    let bar_width = (area.width as usize).saturating_sub(35);
+    let trend_lines: Vec<Line> = app
+        .trend_data
+        .iter()
+        .map(|trend| {
+            let bar_len = if max_spending > 0 {
+                (trend.total_spending as usize * bar_width) / max_spending as usize
+            } else {
+                0
+            };
+            let bar = "█".repeat(bar_len);
+
+            Line::from(vec![
+                Span::styled(
+                    format!("{:<12}", trend.period),
+                    Style::default().fg(theme::INFO),
+                ),
+                Span::styled(bar, Style::default().fg(theme::SUCCESS)),
+                Span::styled(
+                    format!(
+                        " ${:>7.2} ({} txns)",
+                        trend.total_spending as f64 / 100.0,
+                        trend.transaction_count
+                    ),
+                    Style::default().fg(theme::FOREGROUND),
+                ),
+            ])
+        })
+        .collect();
+
+    // Build header with statistics
+    let stats_header = vec![
+        Line::from(vec![
+            Span::styled(
+                "Period",
+                Style::default()
+                    .fg(theme::INFO)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("                 Trend"),
+            Span::raw("                          Amount"),
+        ]),
+        Line::from(vec![Span::styled(
+            "─".repeat((area.width as usize).saturating_sub(1)),
+            Style::default().fg(theme::BORDER),
+        )]),
+    ];
+
+    let mut all_lines = stats_header;
+    all_lines.extend(trend_lines);
+
+    // Add footer stats
+    all_lines.push(Line::from(vec![Span::styled(
+        "─".repeat((area.width as usize).saturating_sub(1)),
+        Style::default().fg(theme::BORDER),
+    )]));
+    all_lines.push(Line::from(vec![
+        Span::styled("Total: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled(
+            format!("${:.2}", total_spending as f64 / 100.0),
+            Style::default().fg(theme::SUCCESS),
+        ),
+        Span::raw("  |  "),
+        Span::styled("Avg: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled(
+            format!("${:.2}", avg_spending as f64 / 100.0),
+            Style::default().fg(theme::INFO),
+        ),
+        Span::raw("  |  "),
+        Span::styled("Trend: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled(
+            trend_direction,
+            Style::default().fg(if trend_direction.starts_with("↑") {
+                theme::SUCCESS
+            } else if trend_direction.starts_with("↓") {
+                theme::WARNING
+            } else {
+                theme::INFO
+            }),
+        ),
+    ]));
+
+    let chart = Paragraph::new(all_lines).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title("Monthly Trends - Use 'r' to refresh")
+            .style(Style::default().fg(theme::BORDER)),
+    );
+    f.render_widget(chart, area);
 }
 
 fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {

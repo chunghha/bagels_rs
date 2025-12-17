@@ -268,6 +268,14 @@ impl App {
         }
     }
 
+    /// Refresh trend data for all months with transactions
+    pub fn refresh_trend_data(&mut self) {
+        // Fetch trend data from database
+        if let Ok(trends) = self.db.get_monthly_trends() {
+            self.trend_data = trends;
+        }
+    }
+
     /// Calculate date range for a given month (YYYY-MM)
     fn date_range_for_month(month: &str) -> (String, String) {
         // Parse "YYYY-MM"

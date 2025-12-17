@@ -82,7 +82,7 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                                         app.refresh_spending_data(&app.selected_month.clone());
                                     }
                                     InsightsSubTab::Trends => {
-                                        // Future: refresh trends data
+                                        app.refresh_trend_data();
                                     }
                                     InsightsSubTab::Budgets => {
                                         // Future: refresh budget data
