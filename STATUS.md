@@ -330,9 +330,9 @@ task fmt && task clippy && cargo test
 ✅ Bulk transaction insertion with error handling
 ✅ 30 new tests (87/87 total passing)
 
-## ✅ Phase 3.10: Import UI Integration - IN PROGRESS
+## ✅ Phase 3.10: Import UI Integration - COMPLETE (Parts 1 & 2)
 
-### Completed (Part 1): State Management
+### Completed (Part 1): State Management ✅
 ✅ ImportFormat, ImportModalStep, ImportState models
 ✅ App struct integration with import_state and import_modal_step fields
 ✅ Import modal lifecycle methods (open, close, navigate)
@@ -341,21 +341,29 @@ task fmt && task clippy && cargo test
 ✅ Result management (success check, dismiss)
 ✅ 18 new UI tests (131/131 total passing)
 
-### Remaining (Part 2): UI Rendering & Event Integration
-- File selection modal rendering
-- Import preview modal rendering
-- Progress modal rendering
-- Result modal rendering
-- Keyboard event integration ('i' to open, Enter/Esc for navigation)
-- Tab key for toggle options
+### Completed (Part 2): UI Rendering ✅
+✅ render_import_modal() dispatcher function
+✅ File selection modal (path input, format display)
+✅ Import preview modal (record counts, duplicates, toggle)
+✅ Import progress modal (progress bar, percentage)
+✅ Import result modal (success/error status, counts, error list)
+✅ All modals theme-consistent (Ghost in the Shell colors)
+✅ 20 new rendering tests (151/151 total passing)
+
+### Remaining (Part 3): Event Integration
+- Keyboard shortcuts in main event loop ('i' to open import)
+- File path input handling (Enter to submit)
+- Modal navigation (Enter for next step, Esc to cancel)
+- Tab key for toggling skip_duplicates option
+- Import execution trigger and progress updates
 
 ## ✅ Sign-Off
 
-Phases 1-3.9 complete and verified. Phase 3.10 Part 1 (state management) complete.
+Phases 1-3.9 complete and verified. Phase 3.10 Parts 1 & 2 (state management & UI rendering) complete.
 
-**Test Status:** ✅ 131/131 PASSING (100%)
+**Test Status:** ✅ 151/151 PASSING (100%)
 **Build Status:** ✅ CLEAN
-**Documentation:** ✅ COMPLETE (25+ files)
+**Documentation:** ✅ COMPLETE (27+ files including PHASE_3_10 documentation)
 **Code Quality:** ✅ FORMATTED & LINTED
 **Database Methods:** ✅ 31+ including 3 search + 3 insight methods
 **App Methods:** ✅ 65+ including 8 dashboard + 3 auto-search + 5 export + 10 import UI methods
@@ -363,7 +371,8 @@ Phases 1-3.9 complete and verified. Phase 3.10 Part 1 (state management) complet
 **Export Methods:** ✅ CSV, JSON, file operations, record flattening
 **Import Methods (Backend):** ✅ 11 methods (CSV/JSON parsing, validation, duplicate detection, bulk import)
 **Import Methods (UI):** ✅ 10 methods (modal control, file handling, preview, results)
-**UI Rendering:** ✅ Dashboard, Home, Manager, Insights (complete)
-**Phase 3.10 Part 1 Status:** Import UI state management complete with 18 new tests
-**Next Phase:** Phase 3.10 Part 2 - Import UI rendering & event integration
+**UI Rendering:** ✅ Dashboard, Home, Manager, Insights + Import modals (complete)
+**Import UI Tests:** ✅ 38 tests (18 state mgmt + 20 rendering)
+**Phase 3.10 Status:** Parts 1 & 2 complete (state management + UI rendering)
+**Next Phase:** Phase 3.10 Part 3 - Event integration & keyboard shortcuts
 
