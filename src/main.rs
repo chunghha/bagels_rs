@@ -54,6 +54,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
             // Create app and run TUI
             let mut app = App::new(db);
+            app.init_theme(); // Initialize theme based on environment
             let mut terminal = tui::init()?;
             run_app(&mut terminal, &mut app)?;
         }
@@ -142,6 +143,9 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                                 app.open_import_modal();
                                 app.input_mode = InputMode::Editing;
                             }
+                        }
+                        KeyCode::Char('t') => {
+                            app.next_theme();
                         }
                         _ => {}
                     },

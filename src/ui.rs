@@ -1,5 +1,4 @@
 use crate::app::{ActiveModal, App, CurrentTab, InsightsSubTab, ManagerSubTab};
-use crate::theme;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -68,14 +67,14 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
 
     // Use red border for error state, otherwise use theme border
     let border_color = match app.has_validation_error() {
-        true => theme::ERROR,
-        false => theme::BORDER,
+        true => app.theme.error(),
+        false => app.theme.border(),
     };
 
     let block = Block::default()
         .title(title)
         .borders(Borders::ALL)
-        .style(Style::default().bg(theme::BACKGROUND).fg(border_color));
+        .style(Style::default().bg(app.theme.background()).fg(border_color));
 
     let mut lines = vec![];
 
@@ -84,19 +83,19 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
         lines.push(Line::from(vec![Span::styled(
             format!("✗ Error: {}", error_msg),
             Style::default()
-                .fg(theme::ERROR)
+                .fg(app.theme.error())
                 .add_modifier(Modifier::BOLD),
         )]));
         lines.push(Line::from(""));
     }
 
     lines.push(Line::from(vec![
-        Span::styled("Format: ", Style::default().fg(theme::INFO)),
+        Span::styled("Format: ", Style::default().fg(app.theme.info())),
         Span::raw(hint),
     ]));
     lines.push(Line::from(""));
     lines.push(Line::from(vec![
-        Span::styled("Input: ", Style::default().fg(theme::INFO)),
+        Span::styled("Input: ", Style::default().fg(app.theme.info())),
         Span::raw(app.input_buffer.clone()),
     ]));
 
@@ -105,7 +104,7 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
         lines.push(Line::from(""));
         lines.push(Line::from(vec![Span::styled(
             "Search Results (↑↓ to select, Enter to confirm):",
-            Style::default().fg(theme::SUCCESS),
+            Style::default().fg(app.theme.success()),
         )]));
 
         for (idx, result) in app.search_results.iter().enumerate() {
@@ -118,9 +117,9 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
 
             let line_style = match selected {
                 true => Style::default()
-                    .bg(theme::PRIMARY_ACTIVE)
-                    .fg(theme::BACKGROUND),
-                false => Style::default().fg(theme::FOREGROUND),
+                    .bg(app.theme.primary_active())
+                    .fg(app.theme.background()),
+                false => Style::default().fg(app.theme.foreground()),
             };
 
             let marker = match selected {
@@ -137,12 +136,12 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
     lines.push(Line::from(""));
     lines.push(Line::from(vec![Span::styled(
         "(Enter to submit, Esc to cancel)",
-        Style::default().fg(theme::MUTED_FOREGROUND),
+        Style::default().fg(app.theme.muted_foreground()),
     )]));
 
     let content = Paragraph::new(lines)
         .block(block)
-        .style(Style::default().fg(theme::FOREGROUND));
+        .style(Style::default().fg(app.theme.foreground()));
 
     f.render_widget(content, area);
 }
@@ -153,14 +152,14 @@ fn render_add_record_modal(f: &mut Frame, app: &App) {
 
     // Use red border for error state, otherwise use theme border
     let border_color = match app.has_validation_error() {
-        true => theme::ERROR,
-        false => theme::BORDER,
+        true => app.theme.error(),
+        false => app.theme.border(),
     };
 
     let block = Block::default()
         .title("Add Record")
         .borders(Borders::ALL)
-        .style(Style::default().bg(theme::BACKGROUND).fg(border_color));
+        .style(Style::default().bg(app.theme.background()).fg(border_color));
 
     let mut lines = vec![];
 
@@ -169,30 +168,30 @@ fn render_add_record_modal(f: &mut Frame, app: &App) {
         lines.push(Line::from(vec![Span::styled(
             format!("✗ Error: {}", error_msg),
             Style::default()
-                .fg(theme::ERROR)
+                .fg(app.theme.error())
                 .add_modifier(Modifier::BOLD),
         )]));
         lines.push(Line::from(""));
     }
 
     lines.push(Line::from(vec![
-        Span::styled("Format: ", Style::default().fg(theme::INFO)),
+        Span::styled("Format: ", Style::default().fg(app.theme.info())),
         Span::raw("YYYY-MM-DD;Amount;Note(optional)"),
     ]));
     lines.push(Line::from(""));
     lines.push(Line::from(vec![
-        Span::styled("Input: ", Style::default().fg(theme::INFO)),
+        Span::styled("Input: ", Style::default().fg(app.theme.info())),
         Span::raw(app.input_buffer.clone()),
     ]));
     lines.push(Line::from(""));
     lines.push(Line::from(vec![Span::styled(
         "(Enter to submit, Esc to cancel)",
-        Style::default().fg(theme::MUTED_FOREGROUND),
+        Style::default().fg(app.theme.muted_foreground()),
     )]));
 
     let content = Paragraph::new(lines)
         .block(block)
-        .style(Style::default().fg(theme::FOREGROUND));
+        .style(Style::default().fg(app.theme.foreground()));
 
     f.render_widget(content, area);
 }
@@ -232,7 +231,7 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
 fn render_header(f: &mut Frame, app: &App, area: Rect) {
     let titles: Vec<Line> = ["Home", "Manager", "Insights"]
         .iter()
-        .map(|t| Line::from(Span::styled(*t, Style::default().fg(theme::ACCENT))))
+        .map(|t| Line::from(Span::styled(*t, Style::default().fg(app.theme.accent()))))
         .collect();
 
     let tabs = Tabs::new(titles)
@@ -240,7 +239,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
             Block::default()
                 .borders(Borders::ALL)
                 .title("Bagels")
-                .style(Style::default().fg(theme::BORDER)),
+                .style(Style::default().fg(app.theme.accent())),
         )
         .select(match app.current_tab {
             CurrentTab::Home => 0,
@@ -250,8 +249,8 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
         .highlight_style(
             Style::default()
                 .add_modifier(Modifier::BOLD)
-                .bg(theme::PRIMARY_ACTIVE)
-                .fg(theme::BACKGROUND),
+                .bg(app.theme.primary_active())
+                .fg(app.theme.background()),
         );
 
     f.render_widget(tabs, area);
@@ -264,21 +263,21 @@ fn render_home(f: &mut Frame, app: &App, area: Rect) {
     }
 }
 
-fn render_home_welcome(f: &mut Frame, _app: &App, area: Rect) {
+fn render_home_welcome(f: &mut Frame, app: &App, area: Rect) {
     let text = Paragraph::new("Loading dashboard... Press 'r' to refresh.")
         .block(
             Block::default()
                 .borders(Borders::ALL)
                 .title("Dashboard")
-                .style(Style::default().fg(theme::BORDER)),
+                .style(Style::default().fg(app.theme.foreground())),
         )
-        .style(Style::default().fg(theme::INFO));
+        .style(Style::default().fg(app.theme.info()));
     f.render_widget(text, area);
 }
 
 fn render_dashboard(
     f: &mut Frame,
-    _app: &App,
+    app: &App,
     dashboard: &crate::models::DashboardData,
     area: Rect,
 ) {
@@ -292,13 +291,18 @@ fn render_dashboard(
         ])
         .split(area);
 
-    render_summary_block(f, dashboard, chunks[0]);
-    render_top_categories_widget(f, dashboard, chunks[1]);
-    render_recent_transactions_widget(f, dashboard, chunks[2]);
-    render_budget_alerts_widget(f, dashboard, chunks[3]);
+    render_summary_block(f, app, dashboard, chunks[0]);
+    render_top_categories_widget(f, app, dashboard, chunks[1]);
+    render_recent_transactions_widget(f, app, dashboard, chunks[2]);
+    render_budget_alerts_widget(f, app, dashboard, chunks[3]);
 }
 
-fn render_summary_block(f: &mut Frame, dashboard: &crate::models::DashboardData, area: Rect) {
+fn render_summary_block(
+    f: &mut Frame,
+    app: &App,
+    dashboard: &crate::models::DashboardData,
+    area: Rect,
+) {
     let total_spent = format!("${:.2}", dashboard.total_spent as f64 / 100.0);
     let average = format!("${:.2}", dashboard.average_transaction as f64 / 100.0);
 
@@ -306,26 +310,26 @@ fn render_summary_block(f: &mut Frame, dashboard: &crate::models::DashboardData,
         Line::from(vec![
             Span::styled(
                 "Total Spent (This Month):  ",
-                Style::default().fg(theme::BORDER),
+                Style::default().fg(app.theme.muted_foreground()),
             ),
-            Span::styled(&total_spent, Style::default().fg(theme::SUCCESS)),
+            Span::styled(&total_spent, Style::default().fg(app.theme.success())),
         ]),
         Line::from(vec![
             Span::styled(
                 "Transaction Count:        ",
-                Style::default().fg(theme::BORDER),
+                Style::default().fg(app.theme.muted_foreground()),
             ),
             Span::styled(
                 dashboard.transaction_count.to_string(),
-                Style::default().fg(theme::INFO),
+                Style::default().fg(app.theme.info()),
             ),
         ]),
         Line::from(vec![
             Span::styled(
                 "Average Per Transaction:  ",
-                Style::default().fg(theme::BORDER),
+                Style::default().fg(app.theme.muted_foreground()),
             ),
-            Span::styled(&average, Style::default().fg(theme::INFO)),
+            Span::styled(&average, Style::default().fg(app.theme.info())),
         ]),
     ];
 
@@ -334,15 +338,16 @@ fn render_summary_block(f: &mut Frame, dashboard: &crate::models::DashboardData,
             Block::default()
                 .borders(Borders::ALL)
                 .title("Financial Summary (This Month)")
-                .style(Style::default().fg(theme::BORDER)),
+                .style(Style::default().fg(app.theme.foreground())),
         )
-        .style(Style::default().fg(theme::FOREGROUND));
+        .style(Style::default().fg(app.theme.foreground()));
 
     f.render_widget(summary, area);
 }
 
 fn render_top_categories_widget(
     f: &mut Frame,
+    app: &App,
     dashboard: &crate::models::DashboardData,
     area: Rect,
 ) {
@@ -362,20 +367,20 @@ fn render_top_categories_widget(
         let line = Line::from(vec![
             Span::styled(
                 format!("{:2}", idx_str),
-                Style::default().fg(theme::WARNING),
+                Style::default().fg(app.theme.warning()),
             ),
             Span::raw(" "),
             Span::styled(
                 format!("{:<15}", cat_name),
-                Style::default().fg(theme::FOREGROUND),
+                Style::default().fg(app.theme.foreground()),
             ),
             Span::raw(" "),
             Span::styled(
                 format!("{:>10}", amount_str),
-                Style::default().fg(theme::SUCCESS),
+                Style::default().fg(app.theme.success()),
             ),
             Span::raw(" "),
-            Span::styled(bar, Style::default().fg(theme::ACCENT)),
+            Span::styled(bar, Style::default().fg(app.theme.accent())),
         ]);
 
         lines.push(line);
@@ -384,7 +389,7 @@ fn render_top_categories_widget(
     if lines.is_empty() {
         lines.push(Line::from(Span::styled(
             "No spending data",
-            Style::default().fg(theme::MUTED),
+            Style::default().fg(app.theme.muted_foreground()),
         )));
     }
 
@@ -393,25 +398,26 @@ fn render_top_categories_widget(
             Block::default()
                 .borders(Borders::ALL)
                 .title("Top 5 Spending Categories")
-                .style(Style::default().fg(theme::BORDER)),
+                .style(Style::default().fg(app.theme.foreground())),
         )
-        .style(Style::default().fg(theme::FOREGROUND));
+        .style(Style::default().fg(app.theme.foreground()));
 
     f.render_widget(categories, area);
 }
 
 fn render_recent_transactions_widget(
     f: &mut Frame,
+    app: &App,
     dashboard: &crate::models::DashboardData,
     area: Rect,
 ) {
     let header_cells = ["Date", "Amount", "Category"]
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(theme::WARNING)));
+        .map(|h| Cell::from(*h).style(Style::default().fg(app.theme.warning())));
     let header = Row::new(header_cells).style(
         Style::default()
-            .bg(theme::SECONDARY_ACTIVE)
-            .fg(theme::FOREGROUND),
+            .bg(app.theme.secondary_active())
+            .fg(app.theme.foreground()),
     );
 
     let rows = dashboard
@@ -430,7 +436,7 @@ fn render_recent_transactions_widget(
                 Cell::from(amount_str),
                 Cell::from(category),
             ];
-            Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
+            Row::new(cells).style(Style::default().fg(app.theme.foreground()))
         });
 
     let t = Table::new(
@@ -446,7 +452,7 @@ fn render_recent_transactions_widget(
         Block::default()
             .borders(Borders::ALL)
             .title("Recent Transactions")
-            .style(Style::default().fg(theme::BORDER)),
+            .style(Style::default().fg(app.theme.foreground())),
     );
 
     f.render_widget(t, area);
@@ -454,6 +460,7 @@ fn render_recent_transactions_widget(
 
 fn render_budget_alerts_widget(
     f: &mut Frame,
+    app: &App,
     dashboard: &crate::models::DashboardData,
     area: Rect,
 ) {
@@ -467,9 +474,9 @@ fn render_budget_alerts_widget(
         };
 
         let status_color = match &alert.alert_type {
-            crate::models::AlertType::OnTrack => theme::SUCCESS,
-            crate::models::AlertType::Caution(_) => theme::WARNING,
-            crate::models::AlertType::Over(_) => theme::ERROR,
+            crate::models::AlertType::OnTrack => app.theme.success(),
+            crate::models::AlertType::Caution(_) => app.theme.warning(),
+            crate::models::AlertType::Over(_) => app.theme.error(),
         };
 
         let message = match &alert.alert_type {
@@ -505,7 +512,7 @@ fn render_budget_alerts_widget(
     if lines.is_empty() {
         lines.push(Line::from(Span::styled(
             "No budgets configured",
-            Style::default().fg(theme::MUTED),
+            Style::default().fg(app.theme.muted_foreground()),
         )));
     }
 
@@ -514,9 +521,9 @@ fn render_budget_alerts_widget(
             Block::default()
                 .borders(Borders::ALL)
                 .title("Budget Alerts")
-                .style(Style::default().fg(theme::BORDER)),
+                .style(Style::default().fg(app.theme.foreground())),
         )
-        .style(Style::default().fg(theme::FOREGROUND));
+        .style(Style::default().fg(app.theme.foreground()));
 
     f.render_widget(alerts, area);
 }
@@ -530,7 +537,7 @@ fn render_manager(f: &mut Frame, app: &App, area: Rect) {
     // Sub-tabs (include Budgets)
     let sub_titles: Vec<Line> = ["Accounts", "Categories", "People", "Budgets"]
         .iter()
-        .map(|t| Line::from(Span::styled(*t, Style::default().fg(theme::INFO))))
+        .map(|t| Line::from(Span::styled(*t, Style::default().fg(app.theme.info()))))
         .collect();
 
     let sub_tabs = Tabs::new(sub_titles)
@@ -538,7 +545,7 @@ fn render_manager(f: &mut Frame, app: &App, area: Rect) {
             Block::default()
                 .borders(Borders::ALL)
                 .title("Manager")
-                .style(Style::default().fg(theme::BORDER)),
+                .style(Style::default().fg(app.theme.foreground())),
         )
         .select(match app.manager_sub_tab {
             ManagerSubTab::Accounts => 0,
@@ -549,8 +556,8 @@ fn render_manager(f: &mut Frame, app: &App, area: Rect) {
         .highlight_style(
             Style::default()
                 .add_modifier(Modifier::BOLD)
-                .bg(theme::PRIMARY_ACTIVE)
-                .fg(theme::BACKGROUND),
+                .bg(app.theme.primary_active())
+                .fg(app.theme.background()),
         );
     f.render_widget(sub_tabs, chunks[0]);
 
@@ -566,11 +573,11 @@ fn render_manager(f: &mut Frame, app: &App, area: Rect) {
 fn render_accounts_list(f: &mut Frame, app: &App, area: Rect) {
     let header_cells = ["ID", "Name", "Type", "Active"]
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(theme::SYNTAX_NUMBER)));
+        .map(|h| Cell::from(*h).style(Style::default().fg(app.theme.syntax_number())));
     let header = Row::new(header_cells).style(
         Style::default()
-            .bg(theme::SECONDARY_ACTIVE)
-            .fg(theme::FOREGROUND),
+            .bg(app.theme.secondary_active())
+            .fg(app.theme.foreground()),
     );
 
     let rows = app.accounts.iter().map(|acc| {
@@ -580,7 +587,7 @@ fn render_accounts_list(f: &mut Frame, app: &App, area: Rect) {
             Cell::from(acc.type_.clone()),
             Cell::from(if acc.active { "Yes" } else { "No" }),
         ];
-        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
+        Row::new(cells).style(Style::default().fg(app.theme.foreground()))
     });
 
     let t = Table::new(
@@ -597,7 +604,7 @@ fn render_accounts_list(f: &mut Frame, app: &App, area: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .title("Accounts")
-            .style(Style::default().fg(theme::BORDER)),
+            .style(Style::default().fg(app.theme.foreground())),
     );
 
     f.render_widget(t, area);
@@ -606,11 +613,11 @@ fn render_accounts_list(f: &mut Frame, app: &App, area: Rect) {
 fn render_categories_list(f: &mut Frame, app: &App, area: Rect) {
     let header_cells = ["ID", "Name", "Parent ID"]
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(theme::SYNTAX_NUMBER)));
+        .map(|h| Cell::from(*h).style(Style::default().fg(app.theme.syntax_number())));
     let header = Row::new(header_cells).style(
         Style::default()
-            .bg(theme::SECONDARY_ACTIVE)
-            .fg(theme::FOREGROUND),
+            .bg(app.theme.secondary_active())
+            .fg(app.theme.foreground()),
     );
 
     let rows = app.categories.iter().map(|cat| {
@@ -619,7 +626,7 @@ fn render_categories_list(f: &mut Frame, app: &App, area: Rect) {
             Cell::from(cat.name.clone()),
             Cell::from(cat.parent_id.map(|i| i.to_string()).unwrap_or_default()),
         ];
-        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
+        Row::new(cells).style(Style::default().fg(app.theme.foreground()))
     });
 
     let t = Table::new(
@@ -635,7 +642,7 @@ fn render_categories_list(f: &mut Frame, app: &App, area: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .title("Categories")
-            .style(Style::default().fg(theme::BORDER)),
+            .style(Style::default().fg(app.theme.foreground())),
     );
 
     f.render_widget(t, area);
@@ -644,11 +651,11 @@ fn render_categories_list(f: &mut Frame, app: &App, area: Rect) {
 fn render_people_list(f: &mut Frame, app: &App, area: Rect) {
     let header_cells = ["ID", "Name"]
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(theme::SYNTAX_NUMBER)));
+        .map(|h| Cell::from(*h).style(Style::default().fg(app.theme.syntax_number())));
     let header = Row::new(header_cells).style(
         Style::default()
-            .bg(theme::SECONDARY_ACTIVE)
-            .fg(theme::FOREGROUND),
+            .bg(app.theme.secondary_active())
+            .fg(app.theme.foreground()),
     );
 
     let rows = app.people.iter().map(|person| {
@@ -656,7 +663,7 @@ fn render_people_list(f: &mut Frame, app: &App, area: Rect) {
             Cell::from(person.id.map(|i| i.to_string()).unwrap_or_default()),
             Cell::from(person.name.clone()),
         ];
-        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
+        Row::new(cells).style(Style::default().fg(app.theme.foreground()))
     });
 
     let t = Table::new(rows, [Constraint::Length(5), Constraint::Min(20)])
@@ -665,7 +672,7 @@ fn render_people_list(f: &mut Frame, app: &App, area: Rect) {
             Block::default()
                 .borders(Borders::ALL)
                 .title("People")
-                .style(Style::default().fg(theme::BORDER)),
+                .style(Style::default().fg(app.theme.foreground())),
         );
 
     f.render_widget(t, area);
@@ -674,11 +681,11 @@ fn render_people_list(f: &mut Frame, app: &App, area: Rect) {
 fn render_budgets_list(f: &mut Frame, app: &App, area: Rect) {
     let header_cells = ["ID", "Name", "Category ID", "Amount", "Period"]
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(theme::SYNTAX_NUMBER)));
+        .map(|h| Cell::from(*h).style(Style::default().fg(app.theme.syntax_number())));
     let header = Row::new(header_cells).style(
         Style::default()
-            .bg(theme::SECONDARY_ACTIVE)
-            .fg(theme::FOREGROUND),
+            .bg(app.theme.secondary_active())
+            .fg(app.theme.foreground()),
     );
 
     let rows = app.budgets.iter().map(|b| {
@@ -690,7 +697,7 @@ fn render_budgets_list(f: &mut Frame, app: &App, area: Rect) {
             Cell::from(amount_str),
             Cell::from(b.period.clone()),
         ];
-        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
+        Row::new(cells).style(Style::default().fg(app.theme.foreground()))
     });
 
     let t = Table::new(
@@ -708,7 +715,7 @@ fn render_budgets_list(f: &mut Frame, app: &App, area: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .title("Budgets")
-            .style(Style::default().fg(theme::BORDER)),
+            .style(Style::default().fg(app.theme.foreground())),
     );
 
     f.render_widget(t, area);
@@ -721,11 +728,11 @@ fn render_footer(f: &mut Frame, app: &App, area: Rect) {
         CurrentTab::Insights => "Tab: Switch View | q: Quit",
     };
     let p = Paragraph::new(hints)
-        .style(Style::default().fg(theme::MUTED_FOREGROUND))
+        .style(Style::default().fg(app.theme.muted_foreground()))
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .style(Style::default().fg(theme::BORDER)),
+                .style(Style::default().fg(app.theme.foreground())),
         );
     f.render_widget(p, area);
 }
@@ -740,7 +747,7 @@ fn render_insights(f: &mut Frame, app: &App, area: Rect) {
     // Sub-tabs
     let sub_titles: Vec<Line> = ["Spending", "Trends", "Budgets"]
         .iter()
-        .map(|t| Line::from(Span::styled(*t, Style::default().fg(theme::INFO))))
+        .map(|t| Line::from(Span::styled(*t, Style::default().fg(app.theme.info()))))
         .collect();
 
     let sub_tabs = Tabs::new(sub_titles)
@@ -748,7 +755,7 @@ fn render_insights(f: &mut Frame, app: &App, area: Rect) {
             Block::default()
                 .borders(Borders::ALL)
                 .title("Insights")
-                .style(Style::default().fg(theme::BORDER)),
+                .style(Style::default().fg(app.theme.border())),
         )
         .select(match app.insights_sub_tab {
             InsightsSubTab::Spending => 0,
@@ -758,8 +765,8 @@ fn render_insights(f: &mut Frame, app: &App, area: Rect) {
         .highlight_style(
             Style::default()
                 .add_modifier(Modifier::BOLD)
-                .bg(theme::PRIMARY_ACTIVE)
-                .fg(theme::BACKGROUND),
+                .bg(app.theme.primary_active())
+                .fg(app.theme.background()),
         );
     f.render_widget(sub_tabs, chunks[0]);
 
@@ -836,16 +843,16 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
             Line::from(vec![
                 Span::styled(
                     format!("{:<15}", cat_name.chars().take(15).collect::<String>()),
-                    Style::default().fg(theme::INFO),
+                    Style::default().fg(app.theme.info()),
                 ),
-                Span::styled(bar, Style::default().fg(theme::SUCCESS)),
+                Span::styled(bar, Style::default().fg(app.theme.success())),
                 Span::styled(
                     format!(
                         " ${:>7.2} ({:>5.1}%)",
                         spending.total_amount as f64 / 100.0,
                         pct
                     ),
-                    Style::default().fg(theme::FOREGROUND),
+                    Style::default().fg(app.theme.foreground()),
                 ),
             ])
         })
@@ -853,7 +860,7 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
 
     let chart_text = match bar_lines.is_empty() {
         true => Paragraph::new("No spending data. Add records or refresh to see insights.")
-            .style(Style::default().fg(theme::MUTED_FOREGROUND)),
+            .style(Style::default().fg(app.theme.muted_foreground())),
         false => Paragraph::new(bar_lines),
     };
 
@@ -861,7 +868,7 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .title(format!("Spending - {}", app.selected_month))
-            .style(Style::default().fg(theme::BORDER)),
+            .style(Style::default().fg(app.theme.foreground())),
     );
     f.render_widget(chart, area);
 }
@@ -869,12 +876,12 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
 fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
     if app.trend_data.is_empty() {
         let paragraph = Paragraph::new("No trend data available. Use 'r' to refresh.")
-            .style(Style::default().fg(theme::MUTED_FOREGROUND))
+            .style(Style::default().fg(app.theme.muted_foreground()))
             .block(
                 Block::default()
                     .borders(Borders::ALL)
                     .title("Monthly Trends")
-                    .style(Style::default().fg(theme::BORDER)),
+                    .style(Style::default().fg(app.theme.border())),
             );
         f.render_widget(paragraph, area);
         return;
@@ -922,16 +929,16 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
             Line::from(vec![
                 Span::styled(
                     format!("{:<12}", trend.period),
-                    Style::default().fg(theme::INFO),
+                    Style::default().fg(app.theme.info()),
                 ),
-                Span::styled(bar, Style::default().fg(theme::SUCCESS)),
+                Span::styled(bar, Style::default().fg(app.theme.success())),
                 Span::styled(
                     format!(
                         " ${:>7.2} ({} txns)",
                         trend.total_spending as f64 / 100.0,
                         trend.transaction_count
                     ),
-                    Style::default().fg(theme::FOREGROUND),
+                    Style::default().fg(app.theme.foreground()),
                 ),
             ])
         })
@@ -943,7 +950,7 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
             Span::styled(
                 "Period",
                 Style::default()
-                    .fg(theme::INFO)
+                    .fg(app.theme.info())
                     .add_modifier(Modifier::BOLD),
             ),
             Span::raw("                 Trend"),
@@ -951,7 +958,7 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
         ]),
         Line::from(vec![Span::styled(
             "─".repeat((area.width as usize).saturating_sub(1)),
-            Style::default().fg(theme::BORDER),
+            Style::default().fg(app.theme.border()),
         )]),
     ];
 
@@ -961,30 +968,30 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
     // Add footer stats
     all_lines.push(Line::from(vec![Span::styled(
         "─".repeat((area.width as usize).saturating_sub(1)),
-        Style::default().fg(theme::BORDER),
+        Style::default().fg(app.theme.border()),
     )]));
     all_lines.push(Line::from(vec![
-        Span::styled("Total: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled("Total: ", Style::default().fg(app.theme.foreground())),
         Span::styled(
             format!("${:.2}", total_spending as f64 / 100.0),
-            Style::default().fg(theme::SUCCESS),
+            Style::default().fg(app.theme.success()),
         ),
         Span::raw("  |  "),
-        Span::styled("Avg: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled("Avg: ", Style::default().fg(app.theme.foreground())),
         Span::styled(
             format!("${:.2}", avg_spending as f64 / 100.0),
-            Style::default().fg(theme::INFO),
+            Style::default().fg(app.theme.info()),
         ),
         Span::raw("  |  "),
-        Span::styled("Trend: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled("Trend: ", Style::default().fg(app.theme.foreground())),
         Span::styled(
             trend_direction,
             Style::default().fg(if trend_direction.starts_with("↑") {
-                theme::SUCCESS
+                app.theme.success()
             } else if trend_direction.starts_with("↓") {
-                theme::WARNING
+                app.theme.warning()
             } else {
-                theme::INFO
+                app.theme.info()
             }),
         ),
     ]));
@@ -993,7 +1000,7 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .title("Monthly Trends - Use 'r' to refresh")
-            .style(Style::default().fg(theme::BORDER)),
+            .style(Style::default().fg(app.theme.foreground())),
     );
     f.render_widget(chart, area);
 }
@@ -1001,12 +1008,12 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
 fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
     if app.budget_comparisons.is_empty() {
         let paragraph = Paragraph::new("No budget data available. Add budgets to see progress.")
-            .style(Style::default().fg(theme::MUTED_FOREGROUND))
+            .style(Style::default().fg(app.theme.muted_foreground()))
             .block(
                 Block::default()
                     .borders(Borders::ALL)
                     .title("Budget Progress")
-                    .style(Style::default().fg(theme::BORDER)),
+                    .style(Style::default().fg(app.theme.border())),
             );
         f.render_widget(paragraph, area);
         return;
@@ -1026,9 +1033,11 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
 
             // Determine bar color and status
             let (bar_color, status_symbol) = match () {
-                _ if budget.actual_spending > budget.budget_limit => (theme::WARNING, "⚠️ OVER"), // Over budget (red/orange)
-                _ if percentage > 80.0 => (theme::INFO, "⚡ Caution"), // Caution zone (cyan)
-                _ => (theme::SUCCESS, "✓ Good"),                       // Under control (green)
+                _ if budget.actual_spending > budget.budget_limit => {
+                    (app.theme.warning(), "⚠️ OVER")
+                } // Over budget (red/orange)
+                _ if percentage > 80.0 => (app.theme.info(), "⚡ Caution"), // Caution zone (cyan)
+                _ => (app.theme.success(), "✓ Good"),                       // Under control (green)
             };
 
             // Build progress bar
@@ -1052,11 +1061,11 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
                 // Budget name
                 Span::styled(
                     format!("{:<20}", budget_label.chars().take(20).collect::<String>()),
-                    Style::default().fg(theme::INFO),
+                    Style::default().fg(app.theme.info()),
                 ),
                 // Progress bar
                 Span::styled(bar, Style::default().fg(bar_color)),
-                Span::styled(empty, Style::default().fg(theme::BORDER)),
+                Span::styled(empty, Style::default().fg(app.theme.border())),
                 // Status and percentage
                 Span::raw(" "),
                 Span::styled(
@@ -1075,7 +1084,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
                         budget.actual_spending as f64 / 100.0,
                         budget.budget_limit as f64 / 100.0
                     ),
-                    Style::default().fg(theme::FOREGROUND),
+                    Style::default().fg(app.theme.foreground()),
                 ),
             ])
         })
@@ -1087,7 +1096,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
             Span::styled(
                 "Budget",
                 Style::default()
-                    .fg(theme::INFO)
+                    .fg(app.theme.info())
                     .add_modifier(Modifier::BOLD),
             ),
             Span::raw("              Progress"),
@@ -1095,7 +1104,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
         ]),
         Line::from(vec![Span::styled(
             "─".repeat((area.width as usize).saturating_sub(1)),
-            Style::default().fg(theme::BORDER),
+            Style::default().fg(app.theme.border()),
         )]),
     ];
 
@@ -1118,39 +1127,42 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
     // Add footer
     all_lines.push(Line::from(vec![Span::styled(
         "─".repeat((area.width as usize).saturating_sub(1)),
-        Style::default().fg(theme::BORDER),
+        Style::default().fg(app.theme.border()),
     )]));
 
     match over_budget_count > 0 {
         true => all_lines.push(Line::from(vec![
-            Span::styled("⚠️  ", Style::default().fg(theme::WARNING)),
+            Span::styled("⚠️  ", Style::default().fg(app.theme.warning())),
             Span::styled(
                 format!("{} budget(s) over limit", over_budget_count),
-                Style::default().fg(theme::WARNING),
+                Style::default().fg(app.theme.warning()),
             ),
             Span::raw(" | "),
-            Span::styled("Total: ", Style::default().fg(theme::FOREGROUND)),
+            Span::styled("Total: ", Style::default().fg(app.theme.foreground())),
             Span::styled(
                 format!(
                     "${:.2}/${:.2}",
                     total_spent as f64 / 100.0,
                     total_budget as f64 / 100.0
                 ),
-                Style::default().fg(theme::WARNING),
+                Style::default().fg(app.theme.warning()),
             ),
         ])),
         false => all_lines.push(Line::from(vec![
-            Span::styled("✓ ", Style::default().fg(theme::SUCCESS)),
-            Span::styled("All budgets on track", Style::default().fg(theme::SUCCESS)),
+            Span::styled("✓ ", Style::default().fg(app.theme.success())),
+            Span::styled(
+                "All budgets on track",
+                Style::default().fg(app.theme.success()),
+            ),
             Span::raw(" | "),
-            Span::styled("Total: ", Style::default().fg(theme::FOREGROUND)),
+            Span::styled("Total: ", Style::default().fg(app.theme.foreground())),
             Span::styled(
                 format!(
                     "${:.2}/${:.2}",
                     total_spent as f64 / 100.0,
                     total_budget as f64 / 100.0
                 ),
-                Style::default().fg(theme::SUCCESS),
+                Style::default().fg(app.theme.success()),
             ),
         ])),
     }
@@ -1159,7 +1171,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .title("Budget Progress - Use 'r' to refresh")
-            .style(Style::default().fg(theme::BORDER)),
+            .style(Style::default().fg(app.theme.foreground())),
     );
     f.render_widget(chart, area);
 }
@@ -1194,24 +1206,25 @@ fn render_file_selection_modal(f: &mut Frame, app: &App) {
         }
     );
 
-    let block = Block::default()
-        .title(title)
-        .borders(Borders::ALL)
-        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
+    let block = Block::default().title(title).borders(Borders::ALL).style(
+        Style::default()
+            .bg(app.theme.background())
+            .fg(app.theme.border()),
+    );
 
     let mut lines = vec![];
 
     match state.file_path.is_empty() {
         false => lines.push(Line::from(vec![
-            Span::styled("File: ", Style::default().fg(theme::INFO)),
+            Span::styled("File: ", Style::default().fg(app.theme.info())),
             Span::raw(state.file_path.clone()),
         ])),
         true => lines.push(Line::from(vec![
-            Span::styled("File: ", Style::default().fg(theme::INFO)),
+            Span::styled("File: ", Style::default().fg(app.theme.info())),
             Span::styled(
                 "(enter file path)",
                 Style::default()
-                    .fg(theme::FOREGROUND)
+                    .fg(app.theme.foreground())
                     .add_modifier(Modifier::ITALIC),
             ),
         ])),
@@ -1219,15 +1232,15 @@ fn render_file_selection_modal(f: &mut Frame, app: &App) {
 
     lines.push(Line::from(""));
     lines.push(Line::from(vec![
-        Span::styled("Input path: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled("Input path: ", Style::default().fg(app.theme.foreground())),
         Span::raw(app.input_buffer.clone()),
     ]));
 
     lines.push(Line::from(""));
     lines.push(Line::from(vec![
-        Span::styled("↵ Continue", Style::default().fg(theme::SUCCESS)),
+        Span::styled("↵ Continue", Style::default().fg(app.theme.success())),
         Span::raw(" | "),
-        Span::styled("Esc Cancel", Style::default().fg(theme::ERROR)),
+        Span::styled("Esc Cancel", Style::default().fg(app.theme.error())),
     ]));
 
     let paragraph = Paragraph::new(lines).block(block);
@@ -1243,17 +1256,21 @@ fn render_import_preview_modal(f: &mut Frame, app: &App) {
     let block = Block::default()
         .title("Import Preview")
         .borders(Borders::ALL)
-        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
+        .style(
+            Style::default()
+                .bg(app.theme.background())
+                .fg(app.theme.border()),
+        );
 
     let mut lines = vec![];
 
     lines.push(Line::from(vec![
-        Span::styled("File: ", Style::default().fg(theme::INFO)),
+        Span::styled("File: ", Style::default().fg(app.theme.info())),
         Span::raw(state.file_path.clone()),
     ]));
 
     lines.push(Line::from(vec![
-        Span::styled("Format: ", Style::default().fg(theme::INFO)),
+        Span::styled("Format: ", Style::default().fg(app.theme.info())),
         Span::raw(match state.format {
             crate::models::ImportFormat::Csv => "CSV",
             crate::models::ImportFormat::Json => "JSON",
@@ -1267,17 +1284,26 @@ fn render_import_preview_modal(f: &mut Frame, app: &App) {
     let non_dup_count = state.non_duplicate_count();
 
     lines.push(Line::from(vec![
-        Span::styled("Total Records: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled(
+            "Total Records: ",
+            Style::default().fg(app.theme.foreground()),
+        ),
         Span::raw(format!("{}", total_records)),
     ]));
 
     lines.push(Line::from(vec![
-        Span::styled("Duplicate Records: ", Style::default().fg(theme::WARNING)),
+        Span::styled(
+            "Duplicate Records: ",
+            Style::default().fg(app.theme.warning()),
+        ),
         Span::raw(format!("{}", duplicate_count)),
     ]));
 
     lines.push(Line::from(vec![
-        Span::styled("Records to Import: ", Style::default().fg(theme::SUCCESS)),
+        Span::styled(
+            "Records to Import: ",
+            Style::default().fg(app.theme.success()),
+        ),
         Span::raw(format!("{}", non_dup_count)),
     ]));
 
@@ -1288,12 +1314,15 @@ fn render_import_preview_modal(f: &mut Frame, app: &App) {
         false => "OFF",
     };
     let skip_color = match state.skip_duplicates {
-        true => theme::SUCCESS,
-        false => theme::WARNING,
+        true => app.theme.success(),
+        false => app.theme.warning(),
     };
 
     lines.push(Line::from(vec![
-        Span::styled("Skip Duplicates: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled(
+            "Skip Duplicates: ",
+            Style::default().fg(app.theme.foreground()),
+        ),
         Span::styled(
             skip_status,
             Style::default().fg(skip_color).add_modifier(Modifier::BOLD),
@@ -1303,9 +1332,9 @@ fn render_import_preview_modal(f: &mut Frame, app: &App) {
 
     lines.push(Line::from(""));
     lines.push(Line::from(vec![
-        Span::styled("↵ Import", Style::default().fg(theme::SUCCESS)),
+        Span::styled("↵ Import", Style::default().fg(app.theme.success())),
         Span::raw(" | "),
-        Span::styled("Esc Cancel", Style::default().fg(theme::ERROR)),
+        Span::styled("Esc Cancel", Style::default().fg(app.theme.error())),
     ]));
 
     let paragraph = Paragraph::new(lines).block(block);
@@ -1321,12 +1350,16 @@ fn render_import_progress_modal(f: &mut Frame, app: &App) {
     let block = Block::default()
         .title("Importing...")
         .borders(Borders::ALL)
-        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
+        .style(
+            Style::default()
+                .bg(app.theme.background())
+                .fg(app.theme.border()),
+        );
 
     let mut lines = vec![];
 
     lines.push(Line::from(vec![
-        Span::styled("Progress: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled("Progress: ", Style::default().fg(app.theme.foreground())),
         Span::raw(format!(
             "{}/{}",
             state.import_progress,
@@ -1339,7 +1372,7 @@ fn render_import_progress_modal(f: &mut Frame, app: &App) {
 
     lines.push(Line::from(""));
     lines.push(Line::from(vec![
-        Span::styled("█", Style::default().fg(theme::PRIMARY)),
+        Span::styled("█", Style::default().fg(app.theme.accent())),
         Span::raw(" "),
         Span::raw(format!("{}%", percentage)),
     ]));
@@ -1348,7 +1381,7 @@ fn render_import_progress_modal(f: &mut Frame, app: &App) {
     lines.push(Line::from(vec![Span::styled(
         "Processing...",
         Style::default()
-            .fg(theme::INFO)
+            .fg(app.theme.info())
             .add_modifier(Modifier::ITALIC),
     )]));
 
@@ -1364,14 +1397,14 @@ fn render_import_result_modal(f: &mut Frame, app: &App) {
     let result = state.last_import_result.as_ref();
 
     let border_color = match result {
-        Some(r) if r.errors.is_empty() => theme::SUCCESS,
-        _ => theme::ERROR,
+        Some(r) if r.errors.is_empty() => app.theme.success(),
+        _ => app.theme.error(),
     };
 
     let block = Block::default()
         .title("Import Results")
         .borders(Borders::ALL)
-        .style(Style::default().bg(theme::BACKGROUND).fg(border_color));
+        .style(Style::default().bg(app.theme.background()).fg(border_color));
 
     let mut lines = vec![];
 
@@ -1381,8 +1414,8 @@ fn render_import_result_modal(f: &mut Frame, app: &App) {
             false => "✗",
         };
         let status_color = match result.errors.is_empty() {
-            true => theme::SUCCESS,
-            false => theme::ERROR,
+            true => app.theme.success(),
+            false => app.theme.error(),
         };
 
         lines.push(Line::from(vec![
@@ -1401,13 +1434,13 @@ fn render_import_result_modal(f: &mut Frame, app: &App) {
         lines.push(Line::from(""));
 
         lines.push(Line::from(vec![
-            Span::styled("Imported: ", Style::default().fg(theme::SUCCESS)),
+            Span::styled("Imported: ", Style::default().fg(app.theme.success())),
             Span::raw(format!("{}", result.imported_count)),
         ]));
 
         if result.skipped_count > 0 {
             lines.push(Line::from(vec![
-                Span::styled("Skipped: ", Style::default().fg(theme::WARNING)),
+                Span::styled("Skipped: ", Style::default().fg(app.theme.warning())),
                 Span::raw(format!("{}", result.skipped_count)),
             ]));
         }
@@ -1417,14 +1450,14 @@ fn render_import_result_modal(f: &mut Frame, app: &App) {
             lines.push(Line::from(vec![Span::styled(
                 "Errors:",
                 Style::default()
-                    .fg(theme::ERROR)
+                    .fg(app.theme.error())
                     .add_modifier(Modifier::BOLD),
             )]));
 
             for error in result.errors.iter().take(5) {
                 lines.push(Line::from(vec![
                     Span::raw(format!("  Row {}: ", error.row)),
-                    Span::styled(error.reason.clone(), Style::default().fg(theme::ERROR)),
+                    Span::styled(error.reason.clone(), Style::default().fg(app.theme.error())),
                 ]));
             }
 
@@ -1439,9 +1472,9 @@ fn render_import_result_modal(f: &mut Frame, app: &App) {
 
     lines.push(Line::from(""));
     lines.push(Line::from(vec![
-        Span::styled("↵ Close", Style::default().fg(theme::INFO)),
+        Span::styled("↵ Close", Style::default().fg(app.theme.info())),
         Span::raw(" | "),
-        Span::styled("Esc", Style::default().fg(theme::INFO)),
+        Span::styled("Esc", Style::default().fg(app.theme.info())),
     ]));
 
     let paragraph = Paragraph::new(lines).block(block);

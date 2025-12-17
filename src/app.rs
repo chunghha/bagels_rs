@@ -90,6 +90,10 @@ pub struct App {
     // Import State
     pub import_state: Option<crate::models::ImportState>,
     pub import_modal_step: crate::models::ImportModalStep,
+
+    // Theme State
+    pub theme: crate::theme::Theme,
+    pub available_themes: Vec<crate::theme::Theme>,
 }
 
 impl App {
@@ -131,12 +135,47 @@ impl App {
             dashboard_data: None,
             import_state: None,
             import_modal_step: crate::models::ImportModalStep::SelectFile,
+            theme: crate::theme::default_light(), // Default to light
+            available_themes: Vec::new(),
         }
     }
 
     #[allow(dead_code)]
     pub fn on_tick(&mut self) {
         // Refresh data periodically or on demand
+    }
+
+    pub fn init_theme(&mut self) {
+        let is_ghostty = std::env::var("TERM")
+            .map(|v| v == "xterm-ghostty")
+            .unwrap_or(false);
+        let all_themes = crate::theme::load_themes();
+
+        if is_ghostty {
+            self.theme = crate::theme::default_dark();
+            self.available_themes = all_themes;
+        } else {
+            self.theme = crate::theme::default_light();
+            self.available_themes = all_themes
+                .into_iter()
+                .filter(|t| t.mode == "light")
+                .collect();
+        }
+    }
+
+    pub fn next_theme(&mut self) {
+        if self.available_themes.is_empty() {
+            return;
+        }
+
+        let current_index = self
+            .available_themes
+            .iter()
+            .position(|t| t.name == self.theme.name)
+            .unwrap_or(0);
+
+        let next_index = (current_index + 1) % self.available_themes.len();
+        self.theme = self.available_themes[next_index].clone();
     }
 
     pub fn load_data(&mut self) {
