@@ -478,3 +478,215 @@ fn test_budget_comparison_overspending() {
     let percentage = (comparison.actual_spending as f64 / comparison.budget_limit as f64) * 100.0;
     assert!(percentage > 119.0 && percentage < 121.0, "Should be ~120%");
 }
+
+/// Test: App can search categories
+#[test]
+fn test_app_search_categories() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create test categories
+    let cat1_id = db.create_category("Food & Groceries", None).unwrap();
+    let cat2_id = db.create_category("Utilities", None).unwrap();
+    let cat3_id = db.create_category("Food Court", None).unwrap();
+
+    let app = App::new(db);
+
+    // Search for "food" (case-insensitive)
+    if let Ok(results) = app.db.search_categories("food", 10) {
+        // Should find "Food & Groceries" and "Food Court"
+        assert_eq!(results.len(), 2, "Should find 2 categories matching 'food'");
+        assert!(results.iter().any(|c| c.name == "Food & Groceries"));
+        assert!(results.iter().any(|c| c.name == "Food Court"));
+        assert!(!results.iter().any(|c| c.name == "Utilities"));
+    } else {
+        panic!("Search should succeed");
+    }
+}
+
+/// Test: App can search accounts
+#[test]
+fn test_app_search_accounts() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create test accounts
+    let _acc1_id = db.create_account("Checking Account", "checking").unwrap();
+    let _acc2_id = db.create_account("Savings Account", "savings").unwrap();
+    let _acc3_id = db.create_account("Credit Card", "credit").unwrap();
+
+    let app = App::new(db);
+
+    // Search for "account"
+    if let Ok(results) = app.db.search_accounts("account", 10) {
+        // Should find "Checking Account" and "Savings Account"
+        assert_eq!(
+            results.len(),
+            2,
+            "Should find 2 accounts matching 'account'"
+        );
+        assert!(results.iter().any(|a| a.name == "Checking Account"));
+        assert!(results.iter().any(|a| a.name == "Savings Account"));
+        assert!(!results.iter().any(|a| a.name == "Credit Card"));
+    } else {
+        panic!("Search should succeed");
+    }
+}
+
+/// Test: App can search people
+#[test]
+fn test_app_search_people() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create test people
+    let _p1_id = db.create_person("Alice Johnson").unwrap();
+    let _p2_id = db.create_person("Bob Johnson").unwrap();
+    let _p3_id = db.create_person("Charlie Brown").unwrap();
+
+    let app = App::new(db);
+
+    // Search for "johnson"
+    if let Ok(results) = app.db.search_people("johnson", 10) {
+        // Should find "Alice Johnson" and "Bob Johnson"
+        assert_eq!(results.len(), 2, "Should find 2 people matching 'johnson'");
+        assert!(results.iter().any(|p| p.name == "Alice Johnson"));
+        assert!(results.iter().any(|p| p.name == "Bob Johnson"));
+        assert!(!results.iter().any(|p| p.name == "Charlie Brown"));
+    } else {
+        panic!("Search should succeed");
+    }
+}
+
+/// Test: App respects search limit
+#[test]
+fn test_app_search_respects_limit() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create 5 categories with similar names
+    for i in 1..=5 {
+        let _ = db.create_category(&format!("Category {}", i), None);
+    }
+
+    let app = App::new(db);
+
+    // Search with limit of 2
+    if let Ok(results) = app.db.search_categories("category", 2) {
+        assert_eq!(results.len(), 2, "Should respect limit of 2");
+    } else {
+        panic!("Search should succeed");
+    }
+
+    // Search with limit of 10 (should get all 5)
+    if let Ok(results) = app.db.search_categories("category", 10) {
+        assert_eq!(results.len(), 5, "Should return all 5 when limit > results");
+    } else {
+        panic!("Search should succeed");
+    }
+}
+
+/// Test: App can perform category search and update state
+#[test]
+fn test_app_perform_category_search() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create test categories
+    let _ = db.create_category("Food & Groceries", None).unwrap();
+    let _ = db.create_category("Utilities", None).unwrap();
+    let _ = db.create_category("Food Court", None).unwrap();
+
+    let mut app = App::new(db);
+
+    // Initially no search results
+    assert_eq!(app.search_results.len(), 0);
+
+    // Perform search
+    app.search_categories("food");
+
+    // Should have 2 results
+    assert_eq!(app.search_results.len(), 2);
+
+    // Verify results are categories
+    for result in &app.search_results {
+        match result {
+            bagels_rs::app::SearchResult::Category(cat) => {
+                assert!(cat.name.contains("Food"));
+            }
+            _ => panic!("Expected Category search result"),
+        }
+    }
+}
+
+/// Test: App can perform account search and update state
+#[test]
+fn test_app_perform_account_search() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create test accounts
+    let _ = db.create_account("Checking Account", "checking").unwrap();
+    let _ = db.create_account("Savings Account", "savings").unwrap();
+    let _ = db.create_account("Credit Card", "credit").unwrap();
+
+    let mut app = App::new(db);
+
+    // Perform search
+    app.search_accounts("account");
+
+    // Should have 2 results
+    assert_eq!(app.search_results.len(), 2);
+
+    // Verify results are accounts
+    for result in &app.search_results {
+        match result {
+            bagels_rs::app::SearchResult::Account(acc) => {
+                assert!(acc.name.contains("Account"));
+            }
+            _ => panic!("Expected Account search result"),
+        }
+    }
+}
+
+/// Test: App can clear search results
+#[test]
+fn test_app_clear_search_results() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create test categories
+    let _ = db.create_category("Food", None).unwrap();
+    let _ = db.create_category("Transport", None).unwrap();
+
+    let mut app = App::new(db);
+
+    // Perform search
+    app.search_categories("food");
+    assert_eq!(app.search_results.len(), 1);
+
+    // Clear search
+    app.clear_search();
+    assert_eq!(app.search_results.len(), 0);
+}

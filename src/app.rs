@@ -7,6 +7,12 @@ pub enum CurrentTab {
     Insights,
 }
 
+pub enum SearchResult {
+    Category(crate::models::Category),
+    Account(crate::models::Account),
+    Person(crate::models::Person),
+}
+
 pub enum InputMode {
     Normal,
     Editing,
@@ -58,6 +64,10 @@ pub struct App {
     pub trend_data: Vec<crate::models::TrendData>,
     pub budget_comparisons: Vec<crate::models::BudgetComparison>,
     pub selected_month: String, // "YYYY-MM" format
+
+    // Search State
+    pub search_results: Vec<SearchResult>,
+    pub search_selected_index: usize,
 }
 
 impl App {
@@ -84,6 +94,8 @@ impl App {
             trend_data: Vec::new(),
             budget_comparisons: Vec::new(),
             selected_month,
+            search_results: Vec::new(),
+            search_selected_index: 0,
         }
     }
 
@@ -284,6 +296,55 @@ impl App {
         // Fetch from database
         if let Ok(comparisons) = self.db.get_budget_comparisons(&start_date, &end_date) {
             self.budget_comparisons = comparisons;
+        }
+    }
+
+    /// Search categories by name with limit of 5 results
+    pub fn search_categories(&mut self, query: &str) {
+        if let Ok(results) = self.db.search_categories(query, 5) {
+            self.search_results = results.into_iter().map(SearchResult::Category).collect();
+            self.search_selected_index = 0;
+        }
+    }
+
+    /// Search accounts by name with limit of 5 results
+    pub fn search_accounts(&mut self, query: &str) {
+        if let Ok(results) = self.db.search_accounts(query, 5) {
+            self.search_results = results.into_iter().map(SearchResult::Account).collect();
+            self.search_selected_index = 0;
+        }
+    }
+
+    /// Search people by name with limit of 5 results
+    pub fn search_people(&mut self, query: &str) {
+        if let Ok(results) = self.db.search_people(query, 5) {
+            self.search_results = results.into_iter().map(SearchResult::Person).collect();
+            self.search_selected_index = 0;
+        }
+    }
+
+    /// Clear search results
+    pub fn clear_search(&mut self) {
+        self.search_results.clear();
+        self.search_selected_index = 0;
+    }
+
+    /// Move to next search result (with wrapping)
+    pub fn next_search_result(&mut self) {
+        if !self.search_results.is_empty() {
+            self.search_selected_index =
+                (self.search_selected_index + 1) % self.search_results.len();
+        }
+    }
+
+    /// Move to previous search result (with wrapping)
+    pub fn prev_search_result(&mut self) {
+        if !self.search_results.is_empty() {
+            self.search_selected_index = if self.search_selected_index == 0 {
+                self.search_results.len() - 1
+            } else {
+                self.search_selected_index - 1
+            };
         }
     }
 
