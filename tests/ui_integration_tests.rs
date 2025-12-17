@@ -227,7 +227,7 @@ fn test_app_refresh_trend_data() {
     app.refresh_trend_data();
 
     // Should have trend data for months with transactions
-    assert!(app.trend_data.len() > 0, "Trend data should be populated");
+    assert!(!app.trend_data.is_empty(), "Trend data should be populated");
 
     // Should have entries sorted chronologically
     if app.trend_data.len() >= 2 {
@@ -485,13 +485,13 @@ fn test_app_search_categories() {
     let temp_dir = TempDir::new().unwrap();
     let db_path = temp_dir.path().join("test.db");
 
-    let mut db = Database::new(&db_path).unwrap();
+    let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
     // Create test categories
-    let cat1_id = db.create_category("Food & Groceries", None).unwrap();
-    let cat2_id = db.create_category("Utilities", None).unwrap();
-    let cat3_id = db.create_category("Food Court", None).unwrap();
+    let _ = db.create_category("Food & Groceries", None).unwrap();
+    let _ = db.create_category("Utilities", None).unwrap();
+    let _ = db.create_category("Food Court", None).unwrap();
 
     let app = App::new(db);
 
@@ -513,7 +513,7 @@ fn test_app_search_accounts() {
     let temp_dir = TempDir::new().unwrap();
     let db_path = temp_dir.path().join("test.db");
 
-    let mut db = Database::new(&db_path).unwrap();
+    let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
     // Create test accounts
@@ -545,7 +545,7 @@ fn test_app_search_people() {
     let temp_dir = TempDir::new().unwrap();
     let db_path = temp_dir.path().join("test.db");
 
-    let mut db = Database::new(&db_path).unwrap();
+    let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
     // Create test people
@@ -573,7 +573,7 @@ fn test_app_search_respects_limit() {
     let temp_dir = TempDir::new().unwrap();
     let db_path = temp_dir.path().join("test.db");
 
-    let mut db = Database::new(&db_path).unwrap();
+    let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
     // Create 5 categories with similar names
@@ -604,7 +604,8 @@ fn test_app_perform_category_search() {
     let temp_dir = TempDir::new().unwrap();
     let db_path = temp_dir.path().join("test.db");
 
-    let mut db = Database::new(&db_path).unwrap();
+    // db is unused here directly other than for setup
+    let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
     // Create test categories
@@ -640,7 +641,8 @@ fn test_app_perform_account_search() {
     let temp_dir = TempDir::new().unwrap();
     let db_path = temp_dir.path().join("test.db");
 
-    let mut db = Database::new(&db_path).unwrap();
+    // db is unused here directly other than for setup
+    let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
     // Create test accounts
@@ -673,7 +675,7 @@ fn test_app_clear_search_results() {
     let temp_dir = TempDir::new().unwrap();
     let db_path = temp_dir.path().join("test.db");
 
-    let mut db = Database::new(&db_path).unwrap();
+    let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
     // Create test categories

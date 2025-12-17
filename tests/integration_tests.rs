@@ -1,5 +1,5 @@
 use bagels_rs::db::Database;
-use bagels_rs::models::{Account, BudgetComparison, Category, CategorySpending, Person, TrendData};
+
 use tempfile::TempDir;
 
 /// Test: Database initializes with all tables
@@ -1639,7 +1639,7 @@ fn test_csv_export_formatting() {
     let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let mut app = bagels_rs::app::App::new(db);
+    let app = bagels_rs::app::App::new(db);
 
     // Create test data
     let records = vec![

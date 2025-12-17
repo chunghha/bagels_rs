@@ -176,7 +176,7 @@ fn test_load_import_preview_detects_duplicates() {
     let result = app.load_import_preview();
 
     assert!(result.is_ok());
-    assert!(app.import_state.as_ref().unwrap().duplicate_indices.len() > 0);
+    assert!(!app.import_state.as_ref().unwrap().duplicate_indices.is_empty());
 }
 
 #[test]
@@ -365,7 +365,7 @@ fn test_execute_import_creates_transactions() {
     // Reload data and verify transactions were created
     app.load_data();
     assert!(
-        app.recent_records.len() > 0,
+        !app.recent_records.is_empty(),
         "should have created transactions"
     );
 }
@@ -510,7 +510,7 @@ fn test_import_workflow_with_error() {
         .as_ref()
         .unwrap();
     assert!(
-        import_result.errors.len() > 0,
+        !import_result.errors.is_empty(),
         "should have recorded errors"
     );
     assert!(

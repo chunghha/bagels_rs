@@ -1,8 +1,6 @@
 use bagels_rs::app::App;
 use bagels_rs::db::Database;
-use bagels_rs::models::{
-    Account, Category, ImportFormat, ImportModalStep, ImportState, Record, Split,
-};
+use bagels_rs::models::{ImportFormat, ImportModalStep, ImportState};
 
 #[test]
 fn test_import_state_initialization() {
