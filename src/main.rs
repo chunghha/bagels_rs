@@ -32,6 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // 3. Create App
     let mut app = App::new(db);
     app.load_data();
+    let _ = app.load_dashboard_data();
 
     // 4. Run loop
     let res = run_app(&mut terminal, &mut app);
@@ -76,9 +77,12 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                             app.toggle_add_entity_modal();
                         }
                         KeyCode::Char('r') => {
-                            // Refresh insights data
-                            if let CurrentTab::Insights = app.current_tab {
-                                match app.insights_sub_tab {
+                            // Refresh data depending on current tab
+                            match app.current_tab {
+                                CurrentTab::Home => {
+                                    app.refresh_dashboard_data();
+                                }
+                                CurrentTab::Insights => match app.insights_sub_tab {
                                     InsightsSubTab::Spending => {
                                         app.refresh_spending_data(&app.selected_month.clone());
                                     }
@@ -88,7 +92,8 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                                     InsightsSubTab::Budgets => {
                                         app.refresh_budget_data(&app.selected_month.clone());
                                     }
-                                }
+                                },
+                                _ => {}
                             }
                         }
                         _ => {}

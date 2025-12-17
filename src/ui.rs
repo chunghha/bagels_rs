@@ -253,33 +253,155 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
 }
 
 fn render_home(f: &mut Frame, app: &App, area: Rect) {
+    if let Some(dashboard) = &app.dashboard_data {
+        render_dashboard(f, app, dashboard, area);
+    } else {
+        render_home_welcome(f, app, area);
+    }
+}
+
+fn render_home_welcome(f: &mut Frame, _app: &App, area: Rect) {
+    let text = Paragraph::new("Loading dashboard... Press 'r' to refresh.")
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Dashboard")
+                .style(Style::default().fg(theme::BORDER)),
+        )
+        .style(Style::default().fg(theme::INFO));
+    f.render_widget(text, area);
+}
+
+fn render_dashboard(
+    f: &mut Frame,
+    _app: &App,
+    dashboard: &crate::models::DashboardData,
+    area: Rect,
+) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Length(5), Constraint::Min(0)])
+        .constraints([
+            Constraint::Length(6), // Summary block
+            Constraint::Length(7), // Top categories
+            Constraint::Length(8), // Recent transactions
+            Constraint::Min(2),    // Budget alerts
+        ])
         .split(area);
 
-    // Accounts Summary
-    let account_names: Vec<String> = app
-        .accounts
-        .iter()
-        .map(|a| format!("{} ({})", a.name, a.type_))
-        .collect();
-    let summary_text = match account_names.as_slice() {
-        [] => "No accounts yet. Go to Manager > Accounts and press 'a' to add.".to_string(),
-        _ => account_names.join(" | "),
-    };
+    render_summary_block(f, dashboard, chunks[0]);
+    render_top_categories_widget(f, dashboard, chunks[1]);
+    render_recent_transactions_widget(f, dashboard, chunks[2]);
+    render_budget_alerts_widget(f, dashboard, chunks[3]);
+}
+
+fn render_summary_block(f: &mut Frame, dashboard: &crate::models::DashboardData, area: Rect) {
+    let total_spent = format!("${:.2}", dashboard.total_spent as f64 / 100.0);
+    let average = format!("${:.2}", dashboard.average_transaction as f64 / 100.0);
+
+    let summary_text = vec![
+        Line::from(vec![
+            Span::styled(
+                "Total Spent (This Month):  ",
+                Style::default().fg(theme::BORDER),
+            ),
+            Span::styled(&total_spent, Style::default().fg(theme::SUCCESS)),
+        ]),
+        Line::from(vec![
+            Span::styled(
+                "Transaction Count:        ",
+                Style::default().fg(theme::BORDER),
+            ),
+            Span::styled(
+                dashboard.transaction_count.to_string(),
+                Style::default().fg(theme::INFO),
+            ),
+        ]),
+        Line::from(vec![
+            Span::styled(
+                "Average Per Transaction:  ",
+                Style::default().fg(theme::BORDER),
+            ),
+            Span::styled(&average, Style::default().fg(theme::INFO)),
+        ]),
+    ];
+
     let summary = Paragraph::new(summary_text)
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .title("Accounts Summary")
+                .title("Financial Summary (This Month)")
                 .style(Style::default().fg(theme::BORDER)),
         )
-        .style(Style::default().fg(theme::INFO));
-    f.render_widget(summary, chunks[0]);
+        .style(Style::default().fg(theme::FOREGROUND));
 
-    // Records Table
-    let header_cells = ["Date", "Payee", "Note", "Amount"]
+    f.render_widget(summary, area);
+}
+
+fn render_top_categories_widget(
+    f: &mut Frame,
+    dashboard: &crate::models::DashboardData,
+    area: Rect,
+) {
+    let mut lines = vec![];
+
+    for (idx, (category, amount, percentage)) in dashboard.top_categories.iter().enumerate() {
+        let idx_str = format!("{}.", idx + 1);
+        let cat_name = &category.name;
+        let amount_str = format!("${:.2}", *amount as f64 / 100.0);
+
+        // Create a simple bar
+        let bar_width = 20;
+        let filled = ((percentage / 100.0) * bar_width as f32) as usize;
+        let empty = bar_width - filled;
+        let bar = format!("[{}{}]", "=".repeat(filled), " ".repeat(empty));
+
+        let line = Line::from(vec![
+            Span::styled(
+                format!("{:2}", idx_str),
+                Style::default().fg(theme::WARNING),
+            ),
+            Span::raw(" "),
+            Span::styled(
+                format!("{:<15}", cat_name),
+                Style::default().fg(theme::FOREGROUND),
+            ),
+            Span::raw(" "),
+            Span::styled(
+                format!("{:>10}", amount_str),
+                Style::default().fg(theme::SUCCESS),
+            ),
+            Span::raw(" "),
+            Span::styled(bar, Style::default().fg(theme::ACCENT)),
+        ]);
+
+        lines.push(line);
+    }
+
+    if lines.is_empty() {
+        lines.push(Line::from(Span::styled(
+            "No spending data",
+            Style::default().fg(theme::MUTED),
+        )));
+    }
+
+    let categories = Paragraph::new(lines)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Top 5 Spending Categories")
+                .style(Style::default().fg(theme::BORDER)),
+        )
+        .style(Style::default().fg(theme::FOREGROUND));
+
+    f.render_widget(categories, area);
+}
+
+fn render_recent_transactions_widget(
+    f: &mut Frame,
+    dashboard: &crate::models::DashboardData,
+    area: Rect,
+) {
+    let header_cells = ["Date", "Amount", "Category"]
         .iter()
         .map(|h| Cell::from(*h).style(Style::default().fg(theme::WARNING)));
     let header = Row::new(header_cells).style(
@@ -288,36 +410,111 @@ fn render_home(f: &mut Frame, app: &App, area: Rect) {
             .fg(theme::FOREGROUND),
     );
 
-    let rows = app.recent_records.iter().map(|(record, splits)| {
-        let total = splits.iter().map(|s| s.amount).sum::<i64>();
-        let amount_str = format!("{:.2}", total as f64 / 100.0);
-        let cells = vec![
-            Cell::from(record.date.clone()),
-            Cell::from(record.payee_id.map(|id| id.to_string()).unwrap_or_default()),
-            Cell::from(record.note.clone().unwrap_or_default()),
-            Cell::from(amount_str),
-        ];
-        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
-    });
+    let rows = dashboard
+        .recent_transactions
+        .iter()
+        .map(|(record, splits)| {
+            let total = splits.iter().map(|s| s.amount.abs()).sum::<i64>();
+            let amount_str = format!("${:.2}", total as f64 / 100.0);
+
+            // Get first category from splits - just show placeholder for now
+            let _category = splits.first().and_then(|s| s.category_id);
+            let category = "Transaction".to_string();
+
+            let cells = vec![
+                Cell::from(record.date.clone()),
+                Cell::from(amount_str),
+                Cell::from(category),
+            ];
+            Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
+        });
 
     let t = Table::new(
         rows,
         [
             Constraint::Length(12),
-            Constraint::Length(20),
+            Constraint::Length(12),
             Constraint::Min(10),
-            Constraint::Length(10),
         ],
     )
     .header(header)
     .block(
         Block::default()
             .borders(Borders::ALL)
-            .title("Recent Records")
+            .title("Recent Transactions")
             .style(Style::default().fg(theme::BORDER)),
     );
 
-    f.render_widget(t, chunks[1]);
+    f.render_widget(t, area);
+}
+
+fn render_budget_alerts_widget(
+    f: &mut Frame,
+    dashboard: &crate::models::DashboardData,
+    area: Rect,
+) {
+    let mut lines = vec![];
+
+    for alert in &dashboard.budget_alerts {
+        let status_icon = match &alert.alert_type {
+            crate::models::AlertType::OnTrack => "✓",
+            crate::models::AlertType::Caution(_) => "⚡",
+            crate::models::AlertType::Over(_) => "✗",
+        };
+
+        let status_color = match &alert.alert_type {
+            crate::models::AlertType::OnTrack => theme::SUCCESS,
+            crate::models::AlertType::Caution(_) => theme::WARNING,
+            crate::models::AlertType::Over(_) => theme::ERROR,
+        };
+
+        let message = match &alert.alert_type {
+            crate::models::AlertType::OnTrack => {
+                format!(
+                    "{}: {:.0}% of budget used",
+                    alert.category_name, alert.percentage
+                )
+            }
+            crate::models::AlertType::Caution(_) => {
+                format!(
+                    "{}: {:.0}% of budget used (caution)",
+                    alert.category_name, alert.percentage
+                )
+            }
+            crate::models::AlertType::Over(over_amount) => {
+                let over_str = format!("${:.2}", *over_amount as f64 / 100.0);
+                format!("{}: OVER budget by {}", alert.category_name, over_str)
+            }
+        };
+
+        let line = Line::from(vec![
+            Span::styled(
+                format!(" {} ", status_icon),
+                Style::default().fg(status_color),
+            ),
+            Span::styled(message, Style::default().fg(status_color)),
+        ]);
+
+        lines.push(line);
+    }
+
+    if lines.is_empty() {
+        lines.push(Line::from(Span::styled(
+            "No budgets configured",
+            Style::default().fg(theme::MUTED),
+        )));
+    }
+
+    let alerts = Paragraph::new(lines)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Budget Alerts")
+                .style(Style::default().fg(theme::BORDER)),
+        )
+        .style(Style::default().fg(theme::FOREGROUND));
+
+    f.render_widget(alerts, area);
 }
 
 fn render_manager(f: &mut Frame, app: &App, area: Rect) {
