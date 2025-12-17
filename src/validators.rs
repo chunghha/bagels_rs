@@ -2,9 +2,11 @@ use std::fmt;
 
 /// Validation error types
 #[derive(Debug, Clone)]
+#[allow(clippy::enum_variant_names)]
 pub enum ValidationError {
     InvalidDate(String),
     InvalidAmount(String),
+    #[allow(dead_code)]
     InvalidFrequency(String),
 }
 
@@ -50,7 +52,7 @@ pub fn validate_date(date: &str) -> ValidationResult<()> {
     let year: i32 = parts[0]
         .parse()
         .map_err(|_| ValidationError::InvalidDate(format!("invalid year: '{}'", parts[0])))?;
-    if year < 1900 || year > 2100 {
+    if !(1900..=2100).contains(&year) {
         return Err(ValidationError::InvalidDate(format!(
             "year out of range: {}",
             year
@@ -61,7 +63,7 @@ pub fn validate_date(date: &str) -> ValidationResult<()> {
     let month: u32 = parts[1]
         .parse()
         .map_err(|_| ValidationError::InvalidDate(format!("invalid month: '{}'", parts[1])))?;
-    if month < 1 || month > 12 {
+    if !(1..=12).contains(&month) {
         return Err(ValidationError::InvalidDate(format!(
             "month out of range: {}",
             month
@@ -131,6 +133,7 @@ pub fn validate_amount(amount_str: &str) -> ValidationResult<i64> {
 }
 
 /// Validate template/record frequency
+#[allow(dead_code)]
 pub fn validate_frequency(frequency: &str) -> ValidationResult<()> {
     match frequency {
         "daily" | "weekly" | "monthly" | "yearly" => Ok(()),

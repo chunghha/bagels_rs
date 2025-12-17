@@ -1203,8 +1203,8 @@ fn render_file_selection_modal(f: &mut Frame, app: &App) {
     let title = format!(
         "Import Data (Format: {})",
         match state.format {
-            crate::models::ImportFormat::CSV => "CSV",
-            crate::models::ImportFormat::JSON => "JSON",
+            crate::models::ImportFormat::Csv => "CSV",
+            crate::models::ImportFormat::Json => "JSON",
         }
     );
 
@@ -1270,8 +1270,8 @@ fn render_import_preview_modal(f: &mut Frame, app: &App) {
     lines.push(Line::from(vec![
         Span::styled("Format: ", Style::default().fg(theme::INFO)),
         Span::raw(match state.format {
-            crate::models::ImportFormat::CSV => "CSV",
-            crate::models::ImportFormat::JSON => "JSON",
+            crate::models::ImportFormat::Csv => "CSV",
+            crate::models::ImportFormat::Json => "JSON",
         }),
     ]));
 

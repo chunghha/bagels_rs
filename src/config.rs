@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 
 #[derive(Debug, Deserialize, Default)]
+#[allow(dead_code)]
 pub struct Config {
     #[serde(default)]
     pub theme: ThemeConfig,
@@ -11,6 +12,7 @@ pub struct Config {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct ThemeConfig {
     pub primary_color: Option<String>,
     pub secondary_color: Option<String>,
@@ -26,6 +28,7 @@ impl Default for ThemeConfig {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)]
 pub struct HotkeyConfig {
     pub quit: Option<String>,
     pub next_tab: Option<String>,
@@ -45,6 +48,7 @@ impl Default for HotkeyConfig {
 }
 
 impl Config {
+    #[allow(dead_code)]
     pub fn load<P: AsRef<Path>>(path: P) -> Self {
         match fs::read_to_string(path) {
             Ok(contents) => toml::from_str(&contents).unwrap_or_default(),

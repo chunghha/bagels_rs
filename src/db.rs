@@ -5,6 +5,7 @@ pub struct Database {
     conn: Connection,
 }
 
+#[allow(dead_code)]
 impl Database {
     pub fn new<P: AsRef<Path>>(path: P) -> Result<Self> {
         let conn = Connection::open(path)?;
@@ -14,6 +15,7 @@ impl Database {
     }
 
     /// Get reference to underlying connection for transactions
+    #[allow(dead_code)]
     pub fn conn(&self) -> &Connection {
         &self.conn
     }

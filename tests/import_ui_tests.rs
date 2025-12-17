@@ -8,7 +8,7 @@ use bagels_rs::models::{
 fn test_import_state_initialization() {
     let state = ImportState::new();
     assert_eq!(state.file_path, "");
-    assert_eq!(state.format, ImportFormat::CSV);
+    assert_eq!(state.format, ImportFormat::Csv);
     assert_eq!(state.records_to_import.len(), 0);
     assert_eq!(state.duplicate_indices.len(), 0);
     assert!(!state.skip_duplicates);
@@ -28,7 +28,7 @@ fn test_import_state_reset() {
     state.reset();
 
     assert_eq!(state.file_path, "");
-    assert_eq!(state.format, ImportFormat::CSV);
+    assert_eq!(state.format, ImportFormat::Csv);
     assert!(!state.skip_duplicates);
     assert_eq!(state.import_progress, 0);
 }
@@ -98,7 +98,7 @@ fn test_set_import_file_csv() {
 
     let state = app.import_state.as_ref().unwrap();
     assert_eq!(state.file_path, "test.csv");
-    assert_eq!(state.format, ImportFormat::CSV);
+    assert_eq!(state.format, ImportFormat::Csv);
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn test_set_import_file_json() {
 
     let state = app.import_state.as_ref().unwrap();
     assert_eq!(state.file_path, "export.json");
-    assert_eq!(state.format, ImportFormat::JSON);
+    assert_eq!(state.format, ImportFormat::Json);
 }
 
 #[test]
@@ -119,8 +119,8 @@ fn test_detect_import_format_csv() {
     let db = Database::new(":memory:").unwrap();
     let app = App::new(db);
 
-    assert_eq!(app.detect_import_format("test.csv"), ImportFormat::CSV);
-    assert_eq!(app.detect_import_format("data.CSV"), ImportFormat::CSV);
+    assert_eq!(app.detect_import_format("test.csv"), ImportFormat::Csv);
+    assert_eq!(app.detect_import_format("data.CSV"), ImportFormat::Csv);
 }
 
 #[test]
@@ -128,8 +128,8 @@ fn test_detect_import_format_json() {
     let db = Database::new(":memory:").unwrap();
     let app = App::new(db);
 
-    assert_eq!(app.detect_import_format("export.json"), ImportFormat::JSON);
-    assert_eq!(app.detect_import_format("data.JSON"), ImportFormat::JSON);
+    assert_eq!(app.detect_import_format("export.json"), ImportFormat::Json);
+    assert_eq!(app.detect_import_format("data.JSON"), ImportFormat::Json);
 }
 
 #[test]

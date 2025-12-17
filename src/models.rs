@@ -50,6 +50,7 @@ pub struct Budget {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[allow(dead_code)]
 pub struct RecordTemplate {
     pub id: Option<i64>,
     pub name: String,
@@ -136,7 +137,7 @@ pub struct ExportData {
 }
 
 /// Single record for import from CSV/JSON
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct ImportRecord {
     pub date: String,                  // ISO 8601 YYYY-MM-DD
     pub account_name: String,          // Account name (lookup)
@@ -144,19 +145,6 @@ pub struct ImportRecord {
     pub category_name: Option<String>, // Category name (optional lookup)
     pub memo: Option<String>,          // Optional memo/note
     pub source: String,                // "csv" or "json"
-}
-
-impl Default for ImportRecord {
-    fn default() -> Self {
-        ImportRecord {
-            date: String::new(),
-            account_name: String::new(),
-            amount: 0,
-            category_name: None,
-            memo: None,
-            source: String::new(),
-        }
-    }
 }
 
 /// Result of import operation
@@ -187,8 +175,8 @@ pub struct CsvHeaders {
 /// Import format detection
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportFormat {
-    CSV,
-    JSON,
+    Csv,
+    Json,
 }
 
 /// Current step in import modal wizard
@@ -225,7 +213,7 @@ impl ImportState {
     pub fn new() -> Self {
         ImportState {
             file_path: String::new(),
-            format: ImportFormat::CSV,
+            format: ImportFormat::Csv,
             records_to_import: Vec::new(),
             duplicate_indices: Vec::new(),
             skip_duplicates: false,
@@ -239,7 +227,7 @@ impl ImportState {
     /// Clear all state for new import
     pub fn reset(&mut self) {
         self.file_path.clear();
-        self.format = ImportFormat::CSV;
+        self.format = ImportFormat::Csv;
         self.records_to_import.clear();
         self.duplicate_indices.clear();
         self.skip_duplicates = false;
@@ -250,6 +238,7 @@ impl ImportState {
     }
 
     /// Get total records (excluding duplicates if skip_duplicates is true)
+    #[allow(dead_code)]
     pub fn total_records_to_import(&self) -> usize {
         if self.skip_duplicates {
             self.records_to_import.len() - self.duplicate_indices.len()

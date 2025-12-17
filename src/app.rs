@@ -94,6 +94,7 @@ pub struct App {
 
 impl App {
     /// Get mutable reference to database
+    #[allow(dead_code)]
     pub fn db_mut(&mut self) -> &mut Database {
         &mut self.db
     }
@@ -133,6 +134,7 @@ impl App {
         }
     }
 
+    #[allow(dead_code)]
     pub fn on_tick(&mut self) {
         // Refresh data periodically or on demand
     }
@@ -762,15 +764,15 @@ impl App {
         // Get top 5 with category objects and percentages
         let mut result = Vec::new();
         for spend in spending.iter().take(5) {
-            if let Some(cat_id) = spend.category_id {
-                if let Ok(Some(category)) = self.db.get_category(cat_id) {
-                    let percentage = if total > 0 {
-                        (spend.total_amount as f32 / total as f32) * 100.0
-                    } else {
-                        0.0
-                    };
-                    result.push((category, spend.total_amount, percentage));
-                }
+            if let Some(cat_id) = spend.category_id
+                && let Ok(Some(category)) = self.db.get_category(cat_id)
+            {
+                let percentage = if total > 0 {
+                    (spend.total_amount as f32 / total as f32) * 100.0
+                } else {
+                    0.0
+                };
+                result.push((category, spend.total_amount, percentage));
             }
         }
 
@@ -806,6 +808,7 @@ impl App {
     }
 
     /// Convert records with splits into flattened export records
+    #[allow(dead_code)]
     pub fn flatten_records_for_export(
         records: &[(crate::models::Record, Vec<crate::models::Split>)],
     ) -> Vec<crate::models::ExportRecord> {
@@ -832,6 +835,7 @@ impl App {
     }
 
     /// Export records to CSV format
+    #[allow(dead_code)]
     pub fn export_to_csv(&self, records: &[crate::models::ExportRecord]) -> Result<String, String> {
         let mut csv = String::from("Date,Account,Amount,Category,Memo\n");
 
@@ -848,6 +852,7 @@ impl App {
     }
 
     /// Export records to JSON format
+    #[allow(dead_code)]
     pub fn export_to_json(
         &self,
         records: &[crate::models::ExportRecord],
@@ -865,6 +870,7 @@ impl App {
     }
 
     /// Get formatted filename for export
+    #[allow(dead_code)]
     pub fn get_export_filename(&self, format: &str) -> String {
         let now = chrono::Local::now();
         format!(
@@ -875,6 +881,7 @@ impl App {
     }
 
     /// Save export to file and return path
+    #[allow(dead_code)]
     pub fn save_export(
         &self,
         format: &str,
@@ -1001,7 +1008,7 @@ impl App {
             .parse::<u32>()
             .map_err(|_| format!("Invalid day: {}", parts[2]))?;
 
-        if month < 1 || month > 12 {
+        if !(1..=12).contains(&month) {
             return Err(format!("Invalid month: {} (expected 1-12)", month));
         }
 
@@ -1016,7 +1023,7 @@ impl App {
             return Err(format!("Invalid day: {} for month {}", day, month));
         }
 
-        if year < 1900 || year > 2099 {
+        if !(1900..=2099).contains(&year) {
             return Err(format!("Year out of range: {} (expected 1900-2099)", year));
         }
 
@@ -1173,10 +1180,10 @@ impl App {
             }
 
             // Validate memo length if present
-            if let Some(memo) = &record.memo {
-                if memo.len() > 200 {
-                    return Err(format!("Record {}: Memo exceeds 200 characters", idx + 1));
-                }
+            if let Some(memo) = &record.memo
+                && memo.len() > 200
+            {
+                return Err(format!("Record {}: Memo exceeds 200 characters", idx + 1));
             }
         }
 
@@ -1360,9 +1367,9 @@ impl App {
     pub fn detect_import_format(&self, path: &str) -> crate::models::ImportFormat {
         let lower = path.to_lowercase();
         if lower.ends_with(".json") {
-            crate::models::ImportFormat::JSON
+            crate::models::ImportFormat::Json
         } else {
-            crate::models::ImportFormat::CSV // Default to CSV for .csv or unknown
+            crate::models::ImportFormat::Csv // Default to CSV for .csv or unknown
         }
     }
 
@@ -1384,11 +1391,12 @@ impl App {
     }
 
     /// Check if import was successful (no errors)
+    #[allow(dead_code)]
     pub fn is_import_success(&self) -> bool {
-        if let Some(ref state) = self.import_state {
-            if let Some(ref result) = state.last_import_result {
-                return result.errors.is_empty();
-            }
+        if let Some(ref state) = self.import_state
+            && let Some(ref result) = state.last_import_result
+        {
+            return result.errors.is_empty();
         }
         false
     }
@@ -1429,8 +1437,8 @@ impl App {
 
         // Parse based on format
         let records_to_import = match format {
-            crate::models::ImportFormat::CSV => self.parse_csv_import(&content)?,
-            crate::models::ImportFormat::JSON => self.parse_json_import(&content)?,
+            crate::models::ImportFormat::Csv => self.parse_csv_import(&content)?,
+            crate::models::ImportFormat::Json => self.parse_json_import(&content)?,
         };
 
         // Detect duplicates

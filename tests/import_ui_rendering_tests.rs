@@ -65,7 +65,7 @@ fn test_import_file_selection_display_csv_file() {
 
     let state = app.import_state.as_ref().unwrap();
     assert_eq!(state.file_path, "transactions.csv");
-    assert_eq!(state.format, ImportFormat::CSV);
+    assert_eq!(state.format, ImportFormat::Csv);
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn test_import_file_selection_display_json_file() {
 
     let state = app.import_state.as_ref().unwrap();
     assert_eq!(state.file_path, "export.json");
-    assert_eq!(state.format, ImportFormat::JSON);
+    assert_eq!(state.format, ImportFormat::Json);
 }
 
 #[test]
@@ -308,12 +308,12 @@ fn test_import_format_detection_persists_in_preview() {
     app.set_import_file("backup.json".to_string());
 
     let format_at_select = app.import_state.as_ref().unwrap().format;
-    assert_eq!(format_at_select, ImportFormat::JSON);
+    assert_eq!(format_at_select, ImportFormat::Json);
 
     app.next_import_modal();
 
     let format_at_preview = app.import_state.as_ref().unwrap().format;
-    assert_eq!(format_at_preview, ImportFormat::JSON);
+    assert_eq!(format_at_preview, ImportFormat::Json);
 }
 
 #[test]
