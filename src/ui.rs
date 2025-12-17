@@ -58,7 +58,7 @@ pub fn ui(f: &mut Frame, app: &App) {
 }
 
 fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
-    let area = centered_rect(60, 20, f.area());
+    let area = centered_rect(60, 40, f.area()); // Increased height for search results
     f.render_widget(Clear, area);
 
     let block = Block::default()
@@ -66,12 +66,59 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
         .borders(Borders::ALL)
         .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
 
-    let content = Paragraph::new(format!(
-        "Format: {}\n\nInput: {}\n\n(Enter to submit, Esc to cancel)",
-        hint, app.input_buffer
-    ))
-    .block(block)
-    .style(Style::default().fg(theme::FOREGROUND));
+    let mut lines = vec![
+        Line::from(vec![
+            Span::styled("Format: ", Style::default().fg(theme::INFO)),
+            Span::raw(hint),
+        ]),
+        Line::from(""),
+        Line::from(vec![
+            Span::styled("Input: ", Style::default().fg(theme::INFO)),
+            Span::raw(app.input_buffer.clone()),
+        ]),
+    ];
+
+    // Add search results if available
+    if !app.search_results.is_empty() {
+        lines.push(Line::from(""));
+        lines.push(Line::from(vec![Span::styled(
+            "Search Results (↑↓ to select, Enter to confirm):",
+            Style::default().fg(theme::SUCCESS),
+        )]));
+
+        for (idx, result) in app.search_results.iter().enumerate() {
+            let selected = idx == app.search_selected_index;
+            let name = match result {
+                crate::app::SearchResult::Category(cat) => cat.name.clone(),
+                crate::app::SearchResult::Account(acc) => acc.name.clone(),
+                crate::app::SearchResult::Person(per) => per.name.clone(),
+            };
+
+            let line_style = if selected {
+                Style::default()
+                    .bg(theme::PRIMARY_ACTIVE)
+                    .fg(theme::BACKGROUND)
+            } else {
+                Style::default().fg(theme::FOREGROUND)
+            };
+
+            let marker = if selected { "▸ " } else { "  " };
+            lines.push(Line::from(vec![Span::styled(
+                format!("{}{}", marker, name),
+                line_style,
+            )]));
+        }
+    }
+
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![Span::styled(
+        "(Enter to submit, Esc to cancel)",
+        Style::default().fg(theme::MUTED_FOREGROUND),
+    )]));
+
+    let content = Paragraph::new(lines)
+        .block(block)
+        .style(Style::default().fg(theme::FOREGROUND));
 
     f.render_widget(content, area);
 }
