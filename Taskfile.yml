@@ -29,6 +29,15 @@ tasks:
     cmds:
       - cargo build
       - RUST_LOG=debug target/debug/$PGM_NAME
+  load-test-data:
+    cmds:
+      - cargo run -- load-test-data
+  unload-test-data:
+    cmds:
+      - cargo run -- unload-test-data
+  list-test-data:
+    cmds:
+      - cargo run -- list-test-data
   install:
     deps: [build]
     cmds:

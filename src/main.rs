@@ -7,42 +7,81 @@ mod tui;
 mod ui;
 mod validators;
 
+use clap::{Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(version, about, long_about = None)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Run the TUI application (default)
+    Run,
+    /// Load test data from test-data/ into database
+    LoadTestData,
+    /// Export database data to test-data/
+    UnloadTestData,
+    /// List available test data files
+    ListTestData,
+}
+
 use std::error::Error;
 use std::time::Duration;
 
 use app::{App, CurrentTab, InputMode, InsightsSubTab};
 use crossterm::event::{self, Event, KeyCode};
 use db::Database;
-use models::ImportModalStep;
+use models::{Account, Budget, Category, ImportModalStep, Person, Record, Split};
+use serde::{Deserialize, Serialize};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    // 1. Setup DB
-    let data_dir = directories::ProjectDirs::from("com", "bagels", "bagels-rs")
-        .expect("Could not determine data directory")
-        .data_dir()
-        .to_path_buf();
-    std::fs::create_dir_all(&data_dir)?;
-    let db_path = data_dir.join("bagels.db");
+    let cli = Cli::parse();
 
-    let db = Database::new(&db_path)?;
-    db.init()?;
+    match cli.command.unwrap_or(Commands::Run) {
+        Commands::Run => {
+            // Create database first
+            let data_dir = directories::ProjectDirs::from("com", "bagels", "bagels-rs")
+                .expect("Could not determine data directory")
+                .data_dir()
+                .to_path_buf();
+            std::fs::create_dir_all(&data_dir)?;
+            let db_path = data_dir.join("bagels.db");
+            let db = Database::new(&db_path)?;
+            db.init()?;
 
-    // 2. Setup TUI
-    let mut terminal = tui::init()?;
+            // Create app and run TUI
+            let mut app = App::new(db);
+            let mut terminal = tui::init()?;
+            run_app(&mut terminal, &mut app)?;
+        }
+        Commands::LoadTestData => {
+            let data_dir = directories::ProjectDirs::from("com", "bagels", "bagels-rs")
+                .expect("Could not determine data directory")
+                .data_dir()
+                .to_path_buf();
+            std::fs::create_dir_all(&data_dir)?;
+            let db_path = data_dir.join("bagels.db");
+            let mut db = Database::new(&db_path)?;
+            db.init()?;
 
-    // 3. Create App
-    let mut app = App::new(db);
-    app.load_data();
-    let _ = app.load_dashboard_data();
+            load_test_data(&mut db)?;
+        }
+        Commands::UnloadTestData => {
+            let data_dir = directories::ProjectDirs::from("com", "bagels", "bagels-rs")
+                .expect("Could not determine data directory")
+                .data_dir()
+                .to_path_buf();
+            let db_path = data_dir.join("bagels.db");
+            let db = Database::new(&db_path)?;
 
-    // 4. Run loop
-    let res = run_app(&mut terminal, &mut app);
-
-    // 5. Restore TUI
-    tui::restore()?;
-
-    if let Err(err) = res {
-        println!("{:?}", err);
+            unload_test_data(&db)?;
+        }
+        Commands::ListTestData => {
+            list_test_data();
+        }
     }
 
     Ok(())
@@ -219,7 +258,148 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
         }
 
         if app.should_quit {
+            tui::restore()?;
             return Ok(());
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+struct TransactionData {
+    record: Record,
+    splits: Vec<Split>,
+}
+
+fn load_test_data(db: &mut Database) -> Result<(), Box<dyn Error>> {
+    load_people(db)?;
+    load_accounts(db)?;
+    load_categories(db)?;
+    load_transactions(db)?;
+    load_budgets(db)?;
+
+    println!("Test data loaded successfully");
+    Ok(())
+}
+
+fn load_people(db: &mut Database) -> Result<(), Box<dyn Error>> {
+    let json = std::fs::read_to_string("test-data/people.json")?;
+    let people: Vec<Person> = serde_json::from_str(&json)?;
+    for person in people {
+        db.create_person(&person.name)?;
+    }
+    Ok(())
+}
+
+fn load_accounts(db: &mut Database) -> Result<(), Box<dyn Error>> {
+    let json = std::fs::read_to_string("test-data/accounts.json")?;
+    let accounts: Vec<Account> = serde_json::from_str(&json)?;
+    for account in accounts {
+        db.create_account(&account.name, &account.type_)?;
+    }
+    Ok(())
+}
+
+fn load_categories(db: &mut Database) -> Result<(), Box<dyn Error>> {
+    let json = std::fs::read_to_string("test-data/categories.json")?;
+    let categories: Vec<Category> = serde_json::from_str(&json)?;
+    for category in categories {
+        db.create_category(&category.name, category.parent_id)?;
+    }
+    Ok(())
+}
+
+fn load_transactions(db: &mut Database) -> Result<(), Box<dyn Error>> {
+    let json = std::fs::read_to_string("test-data/transactions.json")?;
+    let transactions: Vec<TransactionData> = serde_json::from_str(&json)?;
+    for tx in transactions {
+        db.create_transaction(
+            &tx.record.date,
+            tx.record.payee_id,
+            tx.record.note.as_deref(),
+            tx.splits,
+        )?;
+    }
+    Ok(())
+}
+
+fn load_budgets(db: &mut Database) -> Result<(), Box<dyn Error>> {
+    let json = std::fs::read_to_string("test-data/budgets.json")?;
+    let budgets: Vec<Budget> = serde_json::from_str(&json)?;
+    for budget in budgets {
+        db.create_budget(
+            &budget.name,
+            budget.category_id,
+            budget.amount,
+            &budget.period,
+        )?;
+    }
+    Ok(())
+}
+
+fn unload_test_data(db: &Database) -> Result<(), Box<dyn Error>> {
+    export_people(db)?;
+    export_accounts(db)?;
+    export_categories(db)?;
+    export_transactions(db)?;
+    export_budgets(db)?;
+
+    println!("Test data exported successfully");
+    Ok(())
+}
+
+fn export_people(db: &Database) -> Result<(), Box<dyn Error>> {
+    let people = db.get_people()?;
+    let json = serde_json::to_string_pretty(&people)?;
+    std::fs::write("test-data/people.json", json)?;
+    Ok(())
+}
+
+fn export_accounts(db: &Database) -> Result<(), Box<dyn Error>> {
+    let accounts = db.get_accounts()?;
+    let json = serde_json::to_string_pretty(&accounts)?;
+    std::fs::write("test-data/accounts.json", json)?;
+    Ok(())
+}
+
+fn export_categories(db: &Database) -> Result<(), Box<dyn Error>> {
+    let categories = db.get_categories()?;
+    let json = serde_json::to_string_pretty(&categories)?;
+    std::fs::write("test-data/categories.json", json)?;
+    Ok(())
+}
+
+fn export_transactions(db: &Database) -> Result<(), Box<dyn Error>> {
+    let records = db.get_records_by_date("1900-01-01", "2100-01-01", 100000)?;
+    let transactions: Vec<TransactionData> = records
+        .into_iter()
+        .map(|(record, splits)| TransactionData { record, splits })
+        .collect();
+    let json = serde_json::to_string_pretty(&transactions)?;
+    std::fs::write("test-data/transactions.json", json)?;
+    Ok(())
+}
+
+fn export_budgets(db: &Database) -> Result<(), Box<dyn Error>> {
+    let budgets = db.get_budgets()?;
+    let json = serde_json::to_string_pretty(&budgets)?;
+    std::fs::write("test-data/budgets.json", json)?;
+    Ok(())
+}
+
+fn list_test_data() {
+    let files = [
+        "accounts.json",
+        "categories.json",
+        "people.json",
+        "transactions.json",
+        "budgets.json",
+        "recurring.json",
+    ];
+    println!("Available test data files:");
+    for file in files {
+        let path = format!("test-data/{}", file);
+        if std::path::Path::new(&path).exists() {
+            println!("  {}", file);
         }
     }
 }
