@@ -255,13 +255,13 @@ let transactions: Vec<TransactionData> = serde_json::from_str(&json_str)?;
 ## Validation
 
 All test data follows these rules:
-- ✅ Valid ISO 8601 dates
-- ✅ Positive amounts in cents
-- ✅ Foreign key references exist
-- ✅ String fields within length limits
-- ✅ Valid period values ("weekly", "monthly", "yearly")
-- ✅ Valid account types
-- ✅ Serializable to/from JSON with serde
+- Valid ISO 8601 dates
+- Positive amounts in cents
+- Foreign key references exist
+- String fields within length limits
+- Valid period values ("weekly", "monthly", "yearly")
+- Valid account types
+- Serializable to/from JSON with serde
 
 ---
 

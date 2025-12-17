@@ -1,29 +1,37 @@
-# 🥯 Bagels (Rust Version)
+# Bagels (Rust Version)
 
 A powerful, high-performance financial tracker built with **Rust** and **Ratatui**. This project is a Rust port of the original Python/Textual application [Bagels](https://github.com/EnhancedJax/Bagels).
 
-![Bagels Dashboard](https://raw.githubusercontent.com/username/bagels-rs/main/docs/dashboard_placeholder.png)
+> **Note**: The codebase in this repository was written by **Amp's free model** and **Gemini 3 Flash Preview**. This is an experimental repository intended to verify the porting and coding capabilities of these two models.
 
-## ✨ Features
+## Screenshots
 
-- **📊 Comprehensive Insights**:
+| Home Dashboard | Spending Analysis |
+|:---:|:---:|
+| ![Home Dashboard](screenshots/home-dashboard.png) | ![Spending Analysis](screenshots/insights-spending.png) |
+| **Monthly Trends** | **Budget Progress** |
+| ![Monthly Trends](screenshots/insights-trend.png) | ![Budget Progress](screenshots/insights-budgets.png) |
+
+## Features
+
+- **Comprehensive Insights**:
     - **Dashboard**: High-level summary of monthly spending, top categories, and budget alerts.
     - **Spending Analysis**: Breakdown of expenses by category with interactive tables.
     - **Trends**: Track your financial health over time.
-    - **Budget Progress**: Visual progress bars with status indicators (✓ Good, ⚡ Caution, ⚠️ OVER).
+    - **Budget Progress**: Visual progress bars with status indicators (Good, Caution, OVER).
 
-- **🗃️ Data Management**:
+- **Data Management**:
     - Manage **Accounts**, **Categories**, **People** (Payees), and **Budgets**.
     - Idempotent test data import with automatic database clearing.
     - Bulk import support for CSV and JSON formats.
 
-- **🎨 Premium UI/UX**:
+- **Premium UI/UX**:
     - **Custom Themes**: JSON-based theme system (Dark/Light) with runtime switching.
     - **Terminal Integration**: Automatic theme detection for **Ghostty**.
     - **Month Navigation**: Easily toggle between months using arrow keys.
     - **Pixel-Perfect Layouts**: Side padding, headers alignment, and responsive widgets.
 
-## ⌨️ Key Bindings
+## Key Bindings
 
 | Key | Action |
 |-----|--------|
@@ -37,7 +45,7 @@ A powerful, high-performance financial tracker built with **Rust** and **Ratatui
 | `i` | Open Data Import modal (Manager tab) |
 | `q` | Quit Bagels |
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 - **Language**: [Rust](https://www.rust-lang.org/) (2024 edition)
 - **TUI Framework**: [Ratatui](https://ratatui.rs/)
@@ -46,7 +54,7 @@ A powerful, high-performance financial tracker built with **Rust** and **Ratatui
 - **CLI**: [Clap](https://clap.rs/)
 - **Date/Time**: [Chrono](https://github.com/chronotope/chrono)
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
@@ -78,7 +86,7 @@ A powerful, high-performance financial tracker built with **Rust** and **Ratatui
    cargo run -- load-test-data
    ```
 
-## 📁 Repository Structure
+## Repository Structure
 
 - `src/`: Main source code.
     - `app.rs`: Application state and logic.
@@ -89,6 +97,6 @@ A powerful, high-performance financial tracker built with **Rust** and **Ratatui
 - `test-data/`: High-quality JSON sample files for testing.
 - `themes/`: JSON theme definitions.
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
