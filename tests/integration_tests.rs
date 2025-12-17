@@ -775,3 +775,189 @@ fn test_search_people() {
     let empty_results = db.search_people("xyz", 10).unwrap();
     assert_eq!(empty_results.len(), 0);
 }
+
+// ============================================================================
+// PHASE 3.5: FORM VALIDATION TESTS
+// ============================================================================
+
+/// Test: App has validation error state methods
+#[test]
+fn test_app_validation_error_state() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Initially no error
+    assert!(!app.has_validation_error());
+    assert_eq!(app.validation_error, None);
+
+    // Set error
+    app.set_validation_error("name", "Name is required".to_string());
+    assert!(app.has_validation_error());
+    assert_eq!(app.validation_error, Some("Name is required".to_string()));
+    assert_eq!(app.validation_field, Some("name".to_string()));
+
+    // Clear error
+    app.clear_validation_error();
+    assert!(!app.has_validation_error());
+    assert_eq!(app.validation_error, None);
+    assert_eq!(app.validation_field, None);
+}
+
+/// Test: Account name validation - empty name rejected
+#[test]
+fn test_app_validate_account_name_required() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Empty name should fail
+    let result = app.validate_and_create_account("");
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("required"));
+}
+
+/// Test: Account name validation - too long rejected
+#[test]
+fn test_app_validate_account_name_too_long() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Name > 50 chars should fail
+    let long_name = "a".repeat(51);
+    let result = app.validate_and_create_account(&long_name);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("50 characters"));
+}
+
+/// Test: Account name validation - valid name accepted
+#[test]
+fn test_app_validate_account_valid() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Valid name should succeed
+    let result = app.validate_and_create_account("Checking");
+    assert!(result.is_ok());
+
+    // Verify account was created
+    let accounts = app.db.get_accounts().unwrap();
+    assert_eq!(accounts.len(), 1);
+    assert_eq!(accounts[0].name, "Checking");
+}
+
+/// Test: Category name validation - empty name rejected
+#[test]
+fn test_app_validate_category_name_required() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Empty name should fail
+    let result = app.validate_and_create_category("", None);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("required"));
+}
+
+/// Test: Category name validation - valid name accepted
+#[test]
+fn test_app_validate_category_valid() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Valid name should succeed
+    let result = app.validate_and_create_category("Food", None);
+    assert!(result.is_ok());
+
+    // Verify category was created
+    let categories = app.db.get_categories().unwrap();
+    assert_eq!(categories.len(), 1);
+    assert_eq!(categories[0].name, "Food");
+}
+
+/// Test: Person name validation - empty name rejected
+#[test]
+fn test_app_validate_person_name_required() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Empty name should fail
+    let result = app.validate_and_create_person("");
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("required"));
+}
+
+/// Test: Person name validation - valid name accepted
+#[test]
+fn test_app_validate_person_valid() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Valid name should succeed
+    let result = app.validate_and_create_person("Alice");
+    assert!(result.is_ok());
+
+    // Verify person was created
+    let people = app.db.get_people().unwrap();
+    assert_eq!(people.len(), 1);
+    assert_eq!(people[0].name, "Alice");
+}
+
+/// Test: Clear validation error on input change
+#[test]
+fn test_app_clear_validation_on_input() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Set error
+    app.set_validation_error("field", "This is an error".to_string());
+    assert!(app.has_validation_error());
+
+    // Clear on input
+    app.clear_validation_error();
+    assert!(!app.has_validation_error());
+    assert_eq!(app.validation_error, None);
+    assert_eq!(app.validation_field, None);
+}

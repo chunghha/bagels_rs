@@ -68,6 +68,10 @@ pub struct App {
     // Search State
     pub search_results: Vec<SearchResult>,
     pub search_selected_index: usize,
+
+    // Validation State
+    pub validation_error: Option<String>,
+    pub validation_field: Option<String>,
 }
 
 impl App {
@@ -96,6 +100,8 @@ impl App {
             selected_month,
             search_results: Vec::new(),
             search_selected_index: 0,
+            validation_error: None,
+            validation_field: None,
         }
     }
 
@@ -366,5 +372,88 @@ impl App {
         let end_date = format!("{}-{}-31", year, month_num);
 
         (start_date, end_date)
+    }
+
+    // ========================================================================
+    // PHASE 3.5: FORM VALIDATION METHODS
+    // ========================================================================
+
+    /// Clear validation error state
+    pub fn clear_validation_error(&mut self) {
+        self.validation_error = None;
+        self.validation_field = None;
+    }
+
+    /// Set validation error for a specific field
+    pub fn set_validation_error(&mut self, field: &str, message: String) {
+        self.validation_error = Some(message);
+        self.validation_field = Some(field.to_string());
+    }
+
+    /// Check if there is a validation error
+    pub fn has_validation_error(&self) -> bool {
+        self.validation_error.is_some()
+    }
+
+    /// Validate and create account
+    /// Returns Ok(()) if successful, Err(String) with error message if validation fails
+    pub fn validate_and_create_account(&mut self, name: &str) -> Result<(), String> {
+        // Required field check
+        if name.trim().is_empty() {
+            return Err("Account name is required".to_string());
+        }
+
+        // Length check
+        if name.len() > 50 {
+            return Err("Account name must be 50 characters or less".to_string());
+        }
+
+        // Create account with default type
+        self.db
+            .create_account(name, "checking")
+            .map(|_| ())
+            .map_err(|e| format!("Failed to create account: {}", e))
+    }
+
+    /// Validate and create category
+    pub fn validate_and_create_category(
+        &mut self,
+        name: &str,
+        parent_id: Option<i64>,
+    ) -> Result<(), String> {
+        // Required field check
+        if name.trim().is_empty() {
+            return Err("Category name is required".to_string());
+        }
+
+        // Length check
+        if name.len() > 50 {
+            return Err("Category name must be 50 characters or less".to_string());
+        }
+
+        // Create category
+        self.db
+            .create_category(name, parent_id)
+            .map(|_| ())
+            .map_err(|e| format!("Failed to create category: {}", e))
+    }
+
+    /// Validate and create person
+    pub fn validate_and_create_person(&mut self, name: &str) -> Result<(), String> {
+        // Required field check
+        if name.trim().is_empty() {
+            return Err("Person name is required".to_string());
+        }
+
+        // Length check
+        if name.len() > 50 {
+            return Err("Person name must be 50 characters or less".to_string());
+        }
+
+        // Create person
+        self.db
+            .create_person(name)
+            .map(|_| ())
+            .map_err(|e| format!("Failed to create person: {}", e))
     }
 }
