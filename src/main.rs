@@ -94,7 +94,8 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                     },
                     InputMode::Editing => match key.code {
                         KeyCode::Esc => {
-                            // Close any modal
+                            // Close any modal and clear search
+                            app.clear_search();
                             match app.active_modal {
                                 app::ActiveModal::AddRecord => app.toggle_add_record_modal(),
                                 _ => app.toggle_add_entity_modal(),
@@ -104,11 +105,29 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                             app::ActiveModal::AddRecord => app.submit_record(),
                             _ => app.submit_entity(),
                         },
+                        KeyCode::Up => {
+                            // Navigate to previous search result
+                            if !app.search_results.is_empty() {
+                                app.prev_search_result();
+                            }
+                        }
+                        KeyCode::Down => {
+                            // Navigate to next search result
+                            if !app.search_results.is_empty() {
+                                app.next_search_result();
+                            }
+                        }
                         KeyCode::Char(c) => {
                             app.input_buffer.push(c);
+                            // Trigger search on each character for quick feedback
+                            // This would normally be filtered by context (which modal is open)
+                            // For now, just clear search on character input to keep it simple
+                            app.clear_search();
                         }
                         KeyCode::Backspace => {
                             app.input_buffer.pop();
+                            // Clear search on backspace
+                            app.clear_search();
                         }
                         _ => {}
                     },
