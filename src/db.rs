@@ -271,7 +271,7 @@ impl Database {
 
         let mut results = Vec::new();
         let mut split_stmt = self.conn.prepare(
-            "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id 
+            "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id
              FROM splits WHERE record_id = ?1",
         )?;
 
@@ -427,7 +427,7 @@ impl Database {
             Ok(record) => {
                 let record_id = record.id.unwrap();
                 let mut split_stmt = self.conn.prepare(
-                    "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id 
+                    "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id
                      FROM splits WHERE record_id = ?1",
                 )?;
 
@@ -530,9 +530,9 @@ impl Database {
         limit: usize,
     ) -> Result<Vec<(crate::models::Record, Vec<crate::models::Split>)>> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, date, payee_id, note FROM records 
+            "SELECT id, date, payee_id, note FROM records
              WHERE date >= ?1 AND date <= ?2
-             ORDER BY date DESC, id DESC 
+             ORDER BY date DESC, id DESC
              LIMIT ?3",
         )?;
 
@@ -551,7 +551,7 @@ impl Database {
             let record_id = record.id.unwrap();
 
             let mut split_stmt = self.conn.prepare(
-                "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id 
+                "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id
                  FROM splits WHERE record_id = ?1",
             )?;
 
@@ -585,11 +585,11 @@ impl Database {
         limit: usize,
     ) -> Result<Vec<(crate::models::Record, Vec<crate::models::Split>)>> {
         let mut stmt = self.conn.prepare(
-            "SELECT DISTINCT r.id, r.date, r.payee_id, r.note 
+            "SELECT DISTINCT r.id, r.date, r.payee_id, r.note
              FROM records r
              JOIN splits s ON r.id = s.record_id
              WHERE s.account_id = ?1
-             ORDER BY r.date DESC, r.id DESC 
+             ORDER BY r.date DESC, r.id DESC
              LIMIT ?2",
         )?;
 
@@ -608,7 +608,7 @@ impl Database {
             let record_id = record.id.unwrap();
 
             let mut split_stmt = self.conn.prepare(
-                "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id 
+                "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id
                  FROM splits WHERE record_id = ?1",
             )?;
 
@@ -650,11 +650,14 @@ impl Database {
              WHERE r.date >= ?1 AND r.date <= ?2",
         );
 
-        if let Some(nature) = &nature_filter {
-            sql.push_str(&format!(" AND c.nature = '{}'", nature.as_str()));
-        } else {
-            // Default to excluding Income for "spending" views if no filter provided
-            sql.push_str(" AND (c.nature IS NULL OR c.nature != 'Income')");
+        match nature_filter {
+            Some(nature) => {
+                sql.push_str(&format!(" AND c.nature = '{}'", nature.as_str()));
+            }
+            None => {
+                // Default to excluding Income for "spending" views if no filter provided
+                sql.push_str(" AND (c.nature IS NULL OR c.nature != 'Income')");
+            }
         }
 
         sql.push_str(" GROUP BY s.category_id ORDER BY total DESC");
@@ -740,7 +743,7 @@ impl Database {
     /// Get monthly spending trends
     pub fn get_monthly_trends(&self) -> Result<Vec<crate::models::TrendData>> {
         let mut stmt = self.conn.prepare(
-            "SELECT 
+            "SELECT
                 SUBSTR(r.date, 1, 7) as month,
                 SUM(ABS(s.amount)) as total_spending,
                 COUNT(DISTINCT r.id) as transaction_count
@@ -780,7 +783,7 @@ impl Database {
         end_date: &str,
     ) -> Result<Vec<crate::models::BudgetComparison>> {
         let mut stmt = self.conn.prepare(
-            "SELECT 
+            "SELECT
                 b.id,
                 b.name,
                 COALESCE(c.name, 'Uncategorized'),
@@ -826,7 +829,7 @@ impl Database {
     ) -> Result<Vec<crate::models::Category>> {
         let pattern = format!("%{}%", search);
         let mut stmt = self.conn.prepare(
-            "SELECT id, name, parent_id, nature FROM categories 
+            "SELECT id, name, parent_id, nature FROM categories
              WHERE LOWER(name) LIKE LOWER(?1)
              ORDER BY name ASC
              LIMIT ?2",
@@ -859,7 +862,7 @@ impl Database {
     ) -> Result<Vec<crate::models::Account>> {
         let pattern = format!("%{}%", search);
         let mut stmt = self.conn.prepare(
-            "SELECT id, name, type, active, initial_balance FROM accounts 
+            "SELECT id, name, type, active, initial_balance FROM accounts
              WHERE LOWER(name) LIKE LOWER(?1)
              ORDER BY name ASC
              LIMIT ?2",
@@ -886,7 +889,7 @@ impl Database {
     pub fn search_people(&self, search: &str, limit: usize) -> Result<Vec<crate::models::Person>> {
         let pattern = format!("%{}%", search);
         let mut stmt = self.conn.prepare(
-            "SELECT id, name FROM people 
+            "SELECT id, name FROM people
              WHERE LOWER(name) LIKE LOWER(?1)
              ORDER BY name ASC
              LIMIT ?2",
@@ -984,9 +987,9 @@ impl Database {
         limit: usize,
     ) -> Result<Vec<(crate::models::Record, Vec<crate::models::Split>)>> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, date, payee_id, note FROM records 
-             WHERE note LIKE ?1 
-             ORDER BY date DESC 
+            "SELECT id, date, payee_id, note FROM records
+             WHERE note LIKE ?1
+             ORDER BY date DESC
              LIMIT ?2",
         )?;
 

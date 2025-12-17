@@ -981,13 +981,14 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
         .split(area);
 
     // Render Trajectory for current month
-    if let Some(current_trend) = app
+    // Render Trajectory for current month
+    match app
         .trend_data
         .iter()
         .find(|t| t.period == app.selected_month)
     {
-        let daily = &current_trend.daily_spending;
-        if daily.len() >= 2 {
+        Some(current_trend) if current_trend.daily_spending.len() >= 2 => {
+            let daily = &current_trend.daily_spending;
             let (slope, intercept) = calculate_regression(daily).unwrap_or((0.0, 0.0));
             // Project to end of month (day 30/31)
             let predicted_total = slope * 31.0 + intercept;
@@ -1005,10 +1006,9 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
                     Span::styled(
                         format!("${:.2}", predicted_total),
                         Style::default().fg(
-                            if predicted_total > (app.total_income as f64 / 100.0) {
-                                app.theme.error()
-                            } else {
-                                app.theme.success()
+                            match predicted_total > (app.total_income as f64 / 100.0) {
+                                true => app.theme.error(),
+                                false => app.theme.success(),
                             },
                         ),
                     ),
@@ -1021,10 +1021,9 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
                     Span::raw("Predicted Savings: "),
                     Span::styled(
                         format!("${:.2}", remaining),
-                        Style::default().fg(if remaining < 0.0 {
-                            app.theme.error()
-                        } else {
-                            app.theme.success()
+                        Style::default().fg(match remaining < 0.0 {
+                            true => app.theme.error(),
+                            false => app.theme.success(),
                         }),
                     ),
                 ]));
@@ -1104,14 +1103,18 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
                 );
             f.render_widget(chart, prediction_chunks[1]);
         }
-    } else {
-        let p = Paragraph::new("No data for current month to predict trajectory.").block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title("Spending Prediction")
-                .style(Style::default().fg(app.theme.border())),
-        );
-        f.render_widget(p, chunks[0]);
+        Some(_) => {
+            // Trend exists but insufficient daily data: do nothing (preserve previous behavior)
+        }
+        None => {
+            let p = Paragraph::new("No data for current month to predict trajectory.").block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("Spending Prediction")
+                    .style(Style::default().fg(app.theme.border())),
+            );
+            f.render_widget(p, chunks[0]);
+        }
     }
 
     // Trends List
@@ -1130,10 +1133,9 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
         .trend_data
         .iter()
         .map(|trend| {
-            let avg = if trend.transaction_count > 0 {
-                trend.total_spending / trend.transaction_count
-            } else {
-                0
+            let avg = match trend.transaction_count {
+                0 => 0,
+                n => trend.total_spending / n,
             };
 
             // Simple sparkline-like representation for table row
@@ -1142,26 +1144,20 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
             // Actually, Ratatui Table supports custom widgets, but let's use a string-based bar
             // if for simplicity, or we can just render the table rows and then overlay?
             // Let's use string-based for the table row.
-            let spark_str = if !trend.daily_spending.is_empty() {
-                let max_val = trend
-                    .daily_spending
-                    .iter()
-                    .map(|&(_d, a)| a)
-                    .max()
-                    .unwrap_or(1)
-                    .max(1);
-                let chars = [" ", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
-                trend
-                    .daily_spending
-                    .iter()
-                    .take(20)
-                    .map(|&(_d, a)| {
-                        let idx = (a as usize * (chars.len() - 1)) / max_val as usize;
-                        chars[idx.min(chars.len() - 1)]
-                    })
-                    .collect::<String>()
-            } else {
-                String::new()
+            let spark_str = match trend.daily_spending.as_slice() {
+                [] => String::new(),
+                entries => {
+                    let max_val = entries.iter().map(|&(_d, a)| a).max().unwrap_or(1).max(1);
+                    let chars = [" ", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
+                    entries
+                        .iter()
+                        .take(20)
+                        .map(|&(_d, a)| {
+                            let idx = (a as usize * (chars.len() - 1)) / max_val as usize;
+                            chars[idx.min(chars.len() - 1)]
+                        })
+                        .collect::<String>()
+                }
             };
 
             Row::new(vec![
@@ -1276,10 +1272,9 @@ fn render_income_bar(f: &mut Frame, app: &App, area: Rect) {
         Span::raw(" | Total Spent: "),
         Span::styled(
             format!("${:.2}", total_spent as f64 / 100.0),
-            Style::default().fg(if total_spent > income {
-                app.theme.error()
-            } else {
-                app.theme.foreground()
+            Style::default().fg(match total_spent > income {
+                true => app.theme.error(),
+                false => app.theme.foreground(),
             }),
         ),
     ]);
@@ -1393,10 +1388,9 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
                 Span::styled(
                     format!(
                         "{:<30}",
-                        if budget_label.len() > 30 {
-                            format!("{}...", &budget_label[..27])
-                        } else {
-                            budget_label
+                        match budget_label.len() {
+                            n if n > 30 => format!("{}...", &budget_label[..27]),
+                            _ => budget_label,
                         }
                     ),
                     Style::default().fg(app.theme.info()),
@@ -1783,10 +1777,9 @@ fn render_import_result_modal(f: &mut Frame, app: &App) {
             Span::styled(status_icon, Style::default().fg(status_color)),
             Span::raw(" "),
             Span::styled(
-                if result.errors.is_empty() {
-                    "Import Successful"
-                } else {
-                    "Import Completed with Errors"
+                match result.errors.is_empty() {
+                    true => "Import Successful",
+                    false => "Import Completed with Errors",
                 },
                 Style::default().fg(status_color),
             ),

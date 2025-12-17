@@ -166,12 +166,17 @@ impl App {
             .unwrap_or(false);
         let mut all_themes = crate::theme::load_themes();
 
-        if is_ghostty {
-            // Filter to only dark themes for Ghostty
-            all_themes.retain(|t| t.mode == "dark");
-            self.theme = crate::theme::default_dark();
-        } else {
-            self.theme = crate::theme::default_light();
+        match is_ghostty {
+            true => {
+                // Filter to only dark themes for Ghostty
+                all_themes.retain(|t| t.mode == "dark");
+                self.theme = crate::theme::default_dark();
+            }
+            false => {
+                // For non-Ghostty terminals only use light variants
+                all_themes.retain(|t| t.mode == "light");
+                self.theme = crate::theme::default_light();
+            }
         }
 
         self.available_themes = all_themes;
@@ -901,24 +906,22 @@ impl App {
         // Get top 5 with category objects and percentages
         let mut result = Vec::new();
         for spend in spending.iter().take(5) {
-            let category = if let Some(cat_id) = spend.category_id {
-                self.db
-                    .get_category(cat_id)
-                    .ok()
-                    .flatten()
-                    .unwrap_or_else(|| crate::models::Category {
+            let category = match spend.category_id {
+                Some(cat_id) => match self.db.get_category(cat_id).ok().flatten() {
+                    Some(cat) => cat,
+                    None => crate::models::Category {
                         id: None,
                         name: "Uncategorized".to_string(),
                         parent_id: None,
                         nature: crate::models::CategoryNature::Want, // Default
-                    })
-            } else {
-                crate::models::Category {
+                    },
+                },
+                None => crate::models::Category {
                     id: None,
                     name: "Uncategorized".to_string(),
                     parent_id: None,
                     nature: crate::models::CategoryNature::Want, // Default
-                }
+                },
             };
 
             let percentage = match total > 0 {
@@ -956,11 +959,14 @@ impl App {
 
     /// Refresh dashboard data (called on 'r' key in Home tab)
     pub fn refresh_dashboard_data(&mut self) {
-        if let Err(e) = self.load_dashboard_data() {
-            self.validation_error = Some(e);
-            self.validation_field = Some("dashboard".to_string());
-        } else {
-            self.clear_validation_error();
+        match self.load_dashboard_data() {
+            Err(e) => {
+                self.validation_error = Some(e);
+                self.validation_field = Some("dashboard".to_string());
+            }
+            Ok(_) => {
+                self.clear_validation_error();
+            }
         }
     }
 
