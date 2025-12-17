@@ -109,22 +109,27 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                     InputMode::Editing => match key.code {
                         KeyCode::Esc => {
                             // Close import modal if open
-                            if app.import_state.is_some() {
-                                app.cancel_import();
-                                app.input_mode = InputMode::Normal;
-                            } else {
-                                // Close any other modal and clear search
-                                app.clear_search();
-                                match app.active_modal {
-                                    app::ActiveModal::AddRecord => app.toggle_add_record_modal(),
-                                    _ => app.toggle_add_entity_modal(),
+                            match app.import_state {
+                                Some(_) => {
+                                    app.cancel_import();
+                                    app.input_mode = InputMode::Normal;
+                                }
+                                None => {
+                                    // Close any other modal and clear search
+                                    app.clear_search();
+                                    match app.active_modal {
+                                        app::ActiveModal::AddRecord => {
+                                            app.toggle_add_record_modal()
+                                        }
+                                        _ => app.toggle_add_entity_modal(),
+                                    }
                                 }
                             }
                         }
                         KeyCode::Enter => {
                             // Handle import modal or regular modal
-                            if app.import_state.is_some() {
-                                match app.import_modal_step {
+                            match app.import_state {
+                                Some(_) => match app.import_modal_step {
                                     ImportModalStep::SelectFile => {
                                         // Load file from input_buffer
                                         if !app.input_buffer.is_empty() {
@@ -160,12 +165,13 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                                         // Dismiss result and return to file selection
                                         app.dismiss_import_result();
                                     }
-                                }
-                            } else {
-                                // Regular modal handling
-                                match app.active_modal {
-                                    app::ActiveModal::AddRecord => app.submit_record(),
-                                    _ => app.submit_entity(),
+                                },
+                                None => {
+                                    // Regular modal handling
+                                    match app.active_modal {
+                                        app::ActiveModal::AddRecord => app.submit_record(),
+                                        _ => app.submit_entity(),
+                                    }
                                 }
                             }
                         }

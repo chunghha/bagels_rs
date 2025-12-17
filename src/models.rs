@@ -240,10 +240,9 @@ impl ImportState {
     /// Get total records (excluding duplicates if skip_duplicates is true)
     #[allow(dead_code)]
     pub fn total_records_to_import(&self) -> usize {
-        if self.skip_duplicates {
-            self.records_to_import.len() - self.duplicate_indices.len()
-        } else {
-            self.records_to_import.len()
+        match self.skip_duplicates {
+            true => self.records_to_import.len() - self.duplicate_indices.len(),
+            false => self.records_to_import.len(),
         }
     }
 

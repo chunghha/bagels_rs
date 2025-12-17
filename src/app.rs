@@ -483,10 +483,9 @@ impl App {
     /// Move to previous search result (with wrapping)
     pub fn prev_search_result(&mut self) {
         if !self.search_results.is_empty() {
-            self.search_selected_index = if self.search_selected_index == 0 {
-                self.search_results.len() - 1
-            } else {
-                self.search_selected_index - 1
+            self.search_selected_index = match self.search_selected_index {
+                0 => self.search_results.len() - 1,
+                _ => self.search_selected_index - 1,
             };
         }
     }
@@ -622,10 +621,9 @@ impl App {
             category_id: Some(category_id),
             account_id: Some(account_id),
             amount,
-            memo: if note.is_empty() {
-                None
-            } else {
-                Some(note.to_string())
+            memo: match note.is_empty() {
+                true => None,
+                false => Some(note.to_string()),
             },
             transfer_related_record_id: None,
         };
@@ -695,10 +693,9 @@ impl App {
             .sum();
 
         let count = records.len();
-        let average = if count > 0 {
-            total_spent / count as i64
-        } else {
-            0
+        let average = match count > 0 {
+            true => total_spent / count as i64,
+            false => 0,
         };
 
         Ok((total_spent, count, average))
@@ -715,19 +712,18 @@ impl App {
         let alerts: Vec<crate::models::BudgetAlert> = comparisons
             .iter()
             .map(|comp| {
-                let percentage = if comp.budget_limit > 0 {
-                    (comp.actual_spending as f32 / comp.budget_limit as f32) * 100.0
-                } else {
-                    0.0
+                let percentage = match comp.budget_limit > 0 {
+                    true => (comp.actual_spending as f32 / comp.budget_limit as f32) * 100.0,
+                    false => 0.0,
                 };
 
-                let alert_type = if comp.actual_spending > comp.budget_limit {
-                    let over = comp.actual_spending - comp.budget_limit;
-                    crate::models::AlertType::Over(over)
-                } else if percentage >= 75.0 {
-                    crate::models::AlertType::Caution(percentage)
-                } else {
-                    crate::models::AlertType::OnTrack
+                let alert_type = match () {
+                    _ if comp.actual_spending > comp.budget_limit => {
+                        let over = comp.actual_spending - comp.budget_limit;
+                        crate::models::AlertType::Over(over)
+                    }
+                    _ if percentage >= 75.0 => crate::models::AlertType::Caution(percentage),
+                    _ => crate::models::AlertType::OnTrack,
                 };
 
                 crate::models::BudgetAlert {
@@ -767,10 +763,9 @@ impl App {
             if let Some(cat_id) = spend.category_id
                 && let Ok(Some(category)) = self.db.get_category(cat_id)
             {
-                let percentage = if total > 0 {
-                    (spend.total_amount as f32 / total as f32) * 100.0
-                } else {
-                    0.0
+                let percentage = match total > 0 {
+                    true => (spend.total_amount as f32 / total as f32) * 100.0,
+                    false => 0.0,
                 };
                 result.push((category, spend.total_amount, percentage));
             }
@@ -888,12 +883,11 @@ impl App {
         records: &[crate::models::ExportRecord],
     ) -> Result<String, String> {
         // Get export content based on format
-        let content = if format.to_lowercase() == "csv" {
-            self.export_to_csv(records)?
-        } else if format.to_lowercase() == "json" {
-            self.export_to_json(records)?
-        } else {
-            return Err(format!("Unsupported export format: {}", format));
+        let lower = format.to_lowercase();
+        let content = match lower.as_str() {
+            "csv" => self.export_to_csv(records)?,
+            "json" => self.export_to_json(records)?,
+            _ => return Err(format!("Unsupported export format: {}", format)),
         };
 
         // Get data directory (same as database)
@@ -1099,16 +1093,17 @@ impl App {
 
         while let Some(ch) = chars.next() {
             match ch {
-                '"' => {
-                    if in_quotes && chars.peek() == Some(&'"') {
+                '"' => match (in_quotes, chars.peek()) {
+                    (true, Some(&'"')) => {
                         // Escaped quote
                         current_field.push('"');
                         chars.next();
-                    } else {
+                    }
+                    _ => {
                         // Toggle quote state
                         in_quotes = !in_quotes;
                     }
-                }
+                },
                 ',' if !in_quotes => {
                     fields.push(current_field.trim().to_string());
                     current_field = String::new();
@@ -1142,10 +1137,9 @@ impl App {
                 date: export_record.date,
                 account_name: export_record.account,
                 amount: export_record.amount,
-                category_name: if export_record.category.is_empty() {
-                    None
-                } else {
-                    Some(export_record.category)
+                category_name: match export_record.category.is_empty() {
+                    true => None,
+                    false => Some(export_record.category),
                 },
                 memo: export_record.memo,
                 source: "json".to_string(),
@@ -1301,21 +1295,24 @@ impl App {
         let account_id = account.id.ok_or("Account has no ID")?;
 
         // Lookup category by name if provided
-        let category_id = if let Some(ref category_name) = record.category_name {
-            let categories = self
-                .db
-                .get_categories()
-                .map_err(|e| format!("Failed to fetch categories: {}", e))?;
+        let category_id = match record.category_name {
+            Some(ref category_name) => {
+                let categories = self
+                    .db
+                    .get_categories()
+                    .map_err(|e| format!("Failed to fetch categories: {}", e))?;
 
-            let category = categories
-                .iter()
-                .find(|c| c.name.eq_ignore_ascii_case(category_name))
-                .ok_or(format!("Category '{}' not found", category_name))?;
+                let category = categories
+                    .iter()
+                    .find(|c| c.name.eq_ignore_ascii_case(category_name))
+                    .ok_or(format!("Category '{}' not found", category_name))?;
 
-            category.id
-        } else {
-            // Default to null (uncategorized)
-            None
+                category.id
+            }
+            None => {
+                // Default to null (uncategorized)
+                None
+            }
         };
 
         // Create split
@@ -1366,10 +1363,9 @@ impl App {
     /// Detect import format from file extension
     pub fn detect_import_format(&self, path: &str) -> crate::models::ImportFormat {
         let lower = path.to_lowercase();
-        if lower.ends_with(".json") {
-            crate::models::ImportFormat::Json
-        } else {
-            crate::models::ImportFormat::Csv // Default to CSV for .csv or unknown
+        match lower.ends_with(".json") {
+            true => crate::models::ImportFormat::Json,
+            false => crate::models::ImportFormat::Csv, // Default to CSV for .csv or unknown
         }
     }
 
@@ -1471,18 +1467,20 @@ impl App {
         }
 
         // Filter records based on skip_duplicates flag
-        let records = if skip_duplicates {
-            // Create a set of duplicate indices for O(1) lookup
-            let dup_set: std::collections::HashSet<_> = duplicate_indices.iter().cloned().collect();
+        let records = match skip_duplicates {
+            true => {
+                // Create a set of duplicate indices for O(1) lookup
+                let dup_set: std::collections::HashSet<_> =
+                    duplicate_indices.iter().cloned().collect();
 
-            records_to_import
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| !dup_set.contains(i))
-                .map(|(_, r)| r.clone())
-                .collect()
-        } else {
-            records_to_import
+                records_to_import
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| !dup_set.contains(i))
+                    .map(|(_, r)| r.clone())
+                    .collect()
+            }
+            false => records_to_import,
         };
 
         // Bulk import

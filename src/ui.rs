@@ -67,10 +67,9 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
     f.render_widget(Clear, area);
 
     // Use red border for error state, otherwise use theme border
-    let border_color = if app.has_validation_error() {
-        theme::ERROR
-    } else {
-        theme::BORDER
+    let border_color = match app.has_validation_error() {
+        true => theme::ERROR,
+        false => theme::BORDER,
     };
 
     let block = Block::default()
@@ -117,15 +116,17 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
                 crate::app::SearchResult::Person(per) => per.name.clone(),
             };
 
-            let line_style = if selected {
-                Style::default()
+            let line_style = match selected {
+                true => Style::default()
                     .bg(theme::PRIMARY_ACTIVE)
-                    .fg(theme::BACKGROUND)
-            } else {
-                Style::default().fg(theme::FOREGROUND)
+                    .fg(theme::BACKGROUND),
+                false => Style::default().fg(theme::FOREGROUND),
             };
 
-            let marker = if selected { "▸ " } else { "  " };
+            let marker = match selected {
+                true => "▸ ",
+                false => "  ",
+            };
             lines.push(Line::from(vec![Span::styled(
                 format!("{}{}", marker, name),
                 line_style,
@@ -151,10 +152,9 @@ fn render_add_record_modal(f: &mut Frame, app: &App) {
     f.render_widget(Clear, area); // Clear background
 
     // Use red border for error state, otherwise use theme border
-    let border_color = if app.has_validation_error() {
-        theme::ERROR
-    } else {
-        theme::BORDER
+    let border_color = match app.has_validation_error() {
+        true => theme::ERROR,
+        false => theme::BORDER,
     };
 
     let block = Block::default()
@@ -258,10 +258,9 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
 }
 
 fn render_home(f: &mut Frame, app: &App, area: Rect) {
-    if let Some(dashboard) = &app.dashboard_data {
-        render_dashboard(f, app, dashboard, area);
-    } else {
-        render_home_welcome(f, app, area);
+    match &app.dashboard_data {
+        Some(dashboard) => render_dashboard(f, app, dashboard, area),
+        None => render_home_welcome(f, app, area),
     }
 }
 
@@ -774,31 +773,32 @@ fn render_insights(f: &mut Frame, app: &App, area: Rect) {
 
 fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
     // Use cached spending_data if available, otherwise fall back to calculation
-    let spending_data = if !app.spending_data.is_empty() {
-        app.spending_data.clone()
-    } else {
-        // Fallback: calculate from recent_records
-        let mut category_spending: HashMap<String, i64> = HashMap::new();
-        for (_record, splits) in &app.recent_records {
-            for split in splits {
-                let cat_name = split
-                    .category_id
-                    .and_then(|id| app.categories.iter().find(|c| c.id == Some(id)))
-                    .map(|c| c.name.clone())
-                    .unwrap_or_else(|| "Uncategorized".to_string());
-                *category_spending.entry(cat_name).or_insert(0) += split.amount.abs();
+    let spending_data = match app.spending_data.is_empty() {
+        false => app.spending_data.clone(),
+        true => {
+            // Fallback: calculate from recent_records
+            let mut category_spending: HashMap<String, i64> = HashMap::new();
+            for (_record, splits) in &app.recent_records {
+                for split in splits {
+                    let cat_name = split
+                        .category_id
+                        .and_then(|id| app.categories.iter().find(|c| c.id == Some(id)))
+                        .map(|c| c.name.clone())
+                        .unwrap_or_else(|| "Uncategorized".to_string());
+                    *category_spending.entry(cat_name).or_insert(0) += split.amount.abs();
+                }
             }
-        }
 
-        // Convert to CategorySpending format
-        category_spending
-            .into_iter()
-            .map(|(name, amount)| crate::models::CategorySpending {
-                category_id: None,
-                category_name: Some(name),
-                total_amount: amount,
-            })
-            .collect()
+            // Convert to CategorySpending format
+            category_spending
+                .into_iter()
+                .map(|(name, amount)| crate::models::CategorySpending {
+                    category_id: None,
+                    category_name: Some(name),
+                    total_amount: amount,
+                })
+                .collect()
+        }
     };
 
     // Sort by amount descending
@@ -819,16 +819,14 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
         .iter()
         .take(10)
         .map(|spending| {
-            let bar_len = if max_amount > 0 {
-                (spending.total_amount as usize * bar_width) / max_amount as usize
-            } else {
-                0
+            let bar_len = match max_amount > 0 {
+                true => (spending.total_amount as usize * bar_width) / max_amount as usize,
+                false => 0,
             };
             let bar = "█".repeat(bar_len);
-            let pct = if total_amount > 0 {
-                (spending.total_amount as f64 / total_amount as f64) * 100.0
-            } else {
-                0.0
+            let pct = match total_amount > 0 {
+                true => (spending.total_amount as f64 / total_amount as f64) * 100.0,
+                false => 0.0,
             };
             let cat_name = spending
                 .category_name
@@ -853,11 +851,10 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
         })
         .collect();
 
-    let chart_text = if bar_lines.is_empty() {
-        Paragraph::new("No spending data. Add records or refresh to see insights.")
-            .style(Style::default().fg(theme::MUTED_FOREGROUND))
-    } else {
-        Paragraph::new(bar_lines)
+    let chart_text = match bar_lines.is_empty() {
+        true => Paragraph::new("No spending data. Add records or refresh to see insights.")
+            .style(Style::default().fg(theme::MUTED_FOREGROUND)),
+        false => Paragraph::new(bar_lines),
     };
 
     let chart = chart_text.block(
@@ -885,10 +882,9 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
 
     // Calculate statistics
     let total_spending: i64 = app.trend_data.iter().map(|t| t.total_spending).sum();
-    let avg_spending = if !app.trend_data.is_empty() {
-        total_spending / app.trend_data.len() as i64
-    } else {
-        0
+    let avg_spending = match app.trend_data.is_empty() {
+        false => total_spending / app.trend_data.len() as i64,
+        true => 0,
     };
     let max_spending = app
         .trend_data
@@ -898,18 +894,17 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
         .unwrap_or(1);
 
     // Find trend direction (comparing last vs first)
-    let trend_direction = if app.trend_data.len() >= 2 {
-        let first = app.trend_data.first().unwrap().total_spending;
-        let last = app.trend_data.last().unwrap().total_spending;
-        if last > first {
-            "↑ Increasing"
-        } else if last < first {
-            "↓ Decreasing"
-        } else {
-            "→ Stable"
+    let trend_direction = match app.trend_data.len() {
+        0 | 1 => "→ N/A",
+        _ => {
+            let first = app.trend_data.first().unwrap().total_spending;
+            let last = app.trend_data.last().unwrap().total_spending;
+            match last.cmp(&first) {
+                std::cmp::Ordering::Greater => "↑ Increasing",
+                std::cmp::Ordering::Less => "↓ Decreasing",
+                std::cmp::Ordering::Equal => "→ Stable",
+            }
         }
-    } else {
-        "→ N/A"
     };
 
     // Build trend lines
@@ -918,10 +913,9 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
         .trend_data
         .iter()
         .map(|trend| {
-            let bar_len = if max_spending > 0 {
-                (trend.total_spending as usize * bar_width) / max_spending as usize
-            } else {
-                0
+            let bar_len = match max_spending > 0 {
+                true => (trend.total_spending as usize * bar_width) / max_spending as usize,
+                false => 0,
             };
             let bar = "█".repeat(bar_len);
 
@@ -1025,40 +1019,33 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
         .iter()
         .map(|budget| {
             // Calculate percentage
-            let percentage = if budget.budget_limit > 0 {
-                (budget.actual_spending as f64 / budget.budget_limit as f64) * 100.0
-            } else {
-                0.0
+            let percentage = match budget.budget_limit > 0 {
+                true => (budget.actual_spending as f64 / budget.budget_limit as f64) * 100.0,
+                false => 0.0,
             };
 
             // Determine bar color and status
-            let (bar_color, status_symbol) = if budget.actual_spending > budget.budget_limit {
-                (theme::WARNING, "⚠️ OVER") // Over budget (red/orange)
-            } else if percentage > 80.0 {
-                (theme::INFO, "⚡ Caution") // Caution zone (cyan)
-            } else {
-                (theme::SUCCESS, "✓ Good") // Under control (green)
+            let (bar_color, status_symbol) = match () {
+                _ if budget.actual_spending > budget.budget_limit => (theme::WARNING, "⚠️ OVER"), // Over budget (red/orange)
+                _ if percentage > 80.0 => (theme::INFO, "⚡ Caution"), // Caution zone (cyan)
+                _ => (theme::SUCCESS, "✓ Good"),                       // Under control (green)
             };
 
             // Build progress bar
-            let bar_len = if budget.budget_limit > 0 {
-                ((budget.actual_spending as usize * bar_width) / budget.budget_limit as usize)
-                    .min(bar_width) // Cap at bar_width
-            } else {
-                0
+            let bar_len = match budget.budget_limit > 0 {
+                true => ((budget.actual_spending as usize * bar_width)
+                    / budget.budget_limit as usize)
+                    .min(bar_width), // Cap at bar_width
+                false => 0,
             };
             let bar = "█".repeat(bar_len);
             let empty = "░".repeat(bar_width.saturating_sub(bar_len));
 
             // Budget name (with category if available)
-            let budget_label = if let Some(cat) = &budget.category_name {
-                if cat == "Uncategorized" {
-                    budget.budget_name.clone()
-                } else {
-                    format!("{} ({})", budget.budget_name, cat)
-                }
-            } else {
-                budget.budget_name.clone()
+            let budget_label = match budget.category_name.as_ref() {
+                Some(cat) if cat == "Uncategorized" => budget.budget_name.clone(),
+                Some(cat) => format!("{} ({})", budget.budget_name, cat),
+                None => budget.budget_name.clone(),
             };
 
             Line::from(vec![
@@ -1134,8 +1121,8 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
         Style::default().fg(theme::BORDER),
     )]));
 
-    if over_budget_count > 0 {
-        all_lines.push(Line::from(vec![
+    match over_budget_count > 0 {
+        true => all_lines.push(Line::from(vec![
             Span::styled("⚠️  ", Style::default().fg(theme::WARNING)),
             Span::styled(
                 format!("{} budget(s) over limit", over_budget_count),
@@ -1151,9 +1138,8 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
                 ),
                 Style::default().fg(theme::WARNING),
             ),
-        ]));
-    } else {
-        all_lines.push(Line::from(vec![
+        ])),
+        false => all_lines.push(Line::from(vec![
             Span::styled("✓ ", Style::default().fg(theme::SUCCESS)),
             Span::styled("All budgets on track", Style::default().fg(theme::SUCCESS)),
             Span::raw(" | "),
@@ -1166,7 +1152,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
                 ),
                 Style::default().fg(theme::SUCCESS),
             ),
-        ]));
+        ])),
     }
 
     let chart = Paragraph::new(all_lines).block(
@@ -1215,13 +1201,12 @@ fn render_file_selection_modal(f: &mut Frame, app: &App) {
 
     let mut lines = vec![];
 
-    if !state.file_path.is_empty() {
-        lines.push(Line::from(vec![
+    match state.file_path.is_empty() {
+        false => lines.push(Line::from(vec![
             Span::styled("File: ", Style::default().fg(theme::INFO)),
             Span::raw(state.file_path.clone()),
-        ]));
-    } else {
-        lines.push(Line::from(vec![
+        ])),
+        true => lines.push(Line::from(vec![
             Span::styled("File: ", Style::default().fg(theme::INFO)),
             Span::styled(
                 "(enter file path)",
@@ -1229,7 +1214,7 @@ fn render_file_selection_modal(f: &mut Frame, app: &App) {
                     .fg(theme::FOREGROUND)
                     .add_modifier(Modifier::ITALIC),
             ),
-        ]));
+        ])),
     }
 
     lines.push(Line::from(""));
@@ -1298,11 +1283,13 @@ fn render_import_preview_modal(f: &mut Frame, app: &App) {
 
     lines.push(Line::from(""));
 
-    let skip_status = if state.skip_duplicates { "ON" } else { "OFF" };
-    let skip_color = if state.skip_duplicates {
-        theme::SUCCESS
-    } else {
-        theme::WARNING
+    let skip_status = match state.skip_duplicates {
+        true => "ON",
+        false => "OFF",
+    };
+    let skip_color = match state.skip_duplicates {
+        true => theme::SUCCESS,
+        false => theme::WARNING,
     };
 
     lines.push(Line::from(vec![
@@ -1389,15 +1376,13 @@ fn render_import_result_modal(f: &mut Frame, app: &App) {
     let mut lines = vec![];
 
     if let Some(result) = result {
-        let status_icon = if result.errors.is_empty() {
-            "✓"
-        } else {
-            "✗"
+        let status_icon = match result.errors.is_empty() {
+            true => "✓",
+            false => "✗",
         };
-        let status_color = if result.errors.is_empty() {
-            theme::SUCCESS
-        } else {
-            theme::ERROR
+        let status_color = match result.errors.is_empty() {
+            true => theme::SUCCESS,
+            false => theme::ERROR,
         };
 
         lines.push(Line::from(vec![
