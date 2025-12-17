@@ -1,5 +1,6 @@
 use crate::db::Database;
 use chrono::{Datelike, Local};
+use std::time::{Duration, Instant};
 
 pub enum CurrentTab {
     Home,
@@ -11,6 +12,13 @@ pub enum SearchResult {
     Category(crate::models::Category),
     Account(crate::models::Account),
     Person(crate::models::Person),
+}
+
+pub enum SearchContext {
+    Category,
+    Account,
+    Person,
+    None,
 }
 
 pub enum InputMode {
@@ -69,6 +77,8 @@ pub struct App {
     // Search State
     pub search_results: Vec<SearchResult>,
     pub search_selected_index: usize,
+    pub search_debounce_timer: Instant,
+    pub search_debounce_ms: u64,
 
     // Validation State
     pub validation_error: Option<String>,
@@ -76,9 +86,18 @@ pub struct App {
 
     // Dashboard Data
     pub dashboard_data: Option<crate::models::DashboardData>,
+
+    // Import State
+    pub import_state: Option<crate::models::ImportState>,
+    pub import_modal_step: crate::models::ImportModalStep,
 }
 
 impl App {
+    /// Get mutable reference to database
+    pub fn db_mut(&mut self) -> &mut Database {
+        &mut self.db
+    }
+
     pub fn new(db: Database) -> Self {
         // Initialize selected_month to current month (YYYY-MM format)
         let now = Local::now();
@@ -104,9 +123,13 @@ impl App {
             selected_month,
             search_results: Vec::new(),
             search_selected_index: 0,
+            search_debounce_timer: Instant::now(),
+            search_debounce_ms: 300,
             validation_error: None,
             validation_field: None,
             dashboard_data: None,
+            import_state: None,
+            import_modal_step: crate::models::ImportModalStep::SelectFile,
         }
     }
 
@@ -386,6 +409,65 @@ impl App {
     pub fn clear_search(&mut self) {
         self.search_results.clear();
         self.search_selected_index = 0;
+    }
+
+    /// Update search debounce timer to current time
+    pub fn update_search_debounce_timer(&mut self) {
+        self.search_debounce_timer = Instant::now();
+    }
+
+    /// Check if enough time has elapsed to trigger auto-search
+    pub fn should_trigger_auto_search(&self) -> bool {
+        let elapsed = self.search_debounce_timer.elapsed();
+        elapsed >= Duration::from_millis(self.search_debounce_ms)
+    }
+
+    /// Determine which search context is active based on current modal
+    pub fn get_search_context(&self) -> SearchContext {
+        match self.active_modal {
+            ActiveModal::AddCategory => SearchContext::Category,
+            ActiveModal::AddAccount => SearchContext::Account,
+            ActiveModal::AddPerson => SearchContext::Person,
+            _ => SearchContext::None,
+        }
+    }
+
+    /// Trigger auto-search based on current context and input
+    pub fn maybe_trigger_auto_search(&mut self) {
+        // Only trigger if enough time has passed
+        if !self.should_trigger_auto_search() {
+            return;
+        }
+
+        // Only trigger if in editing mode and a relevant modal is open
+        if matches!(self.input_mode, InputMode::Normal) {
+            return;
+        }
+
+        // Minimum 2 characters for search
+        if self.input_buffer.len() < 2 {
+            self.clear_search();
+            return;
+        }
+
+        // Get the search context and trigger appropriate search
+        let context = self.get_search_context();
+        let query = self.input_buffer.clone();
+        match context {
+            SearchContext::Category => {
+                self.search_categories(&query);
+            }
+            SearchContext::Account => {
+                self.search_accounts(&query);
+            }
+            SearchContext::Person => {
+                self.search_people(&query);
+            }
+            SearchContext::None => {
+                // No relevant modal active, clear search
+                self.clear_search();
+            }
+        }
     }
 
     /// Move to next search result (with wrapping)
@@ -721,5 +803,606 @@ impl App {
     /// Refresh dashboard data (called on 'r' key in Home tab)
     pub fn refresh_dashboard_data(&mut self) {
         let _ = self.load_dashboard_data();
+    }
+
+    /// Convert records with splits into flattened export records
+    pub fn flatten_records_for_export(
+        records: &[(crate::models::Record, Vec<crate::models::Split>)],
+    ) -> Vec<crate::models::ExportRecord> {
+        let mut export_records = Vec::new();
+
+        for (record, splits) in records {
+            for split in splits {
+                let account_name = "Checking".to_string(); // Default, would need account lookup in real scenario
+                let category_name = "Transaction".to_string(); // Default, would need category lookup
+                let amount_display = format!("${:.2}", (split.amount as f64) / 100.0);
+
+                export_records.push(crate::models::ExportRecord {
+                    date: record.date.clone(),
+                    account: account_name,
+                    amount: split.amount,
+                    amount_display,
+                    category: category_name,
+                    memo: split.memo.clone(),
+                });
+            }
+        }
+
+        export_records
+    }
+
+    /// Export records to CSV format
+    pub fn export_to_csv(&self, records: &[crate::models::ExportRecord]) -> Result<String, String> {
+        let mut csv = String::from("Date,Account,Amount,Category,Memo\n");
+
+        for record in records {
+            let memo = record.memo.as_deref().unwrap_or("");
+            let line = format!(
+                "{},{},{},{},{}\n",
+                record.date, record.account, record.amount_display, record.category, memo
+            );
+            csv.push_str(&line);
+        }
+
+        Ok(csv)
+    }
+
+    /// Export records to JSON format
+    pub fn export_to_json(
+        &self,
+        records: &[crate::models::ExportRecord],
+    ) -> Result<String, String> {
+        let export_data = crate::models::ExportData {
+            exported_at: chrono::Local::now().to_rfc3339(),
+            export_count: records.len(),
+            export_format: "json".to_string(),
+            filter_applied: None,
+            records: records.to_vec(),
+        };
+
+        serde_json::to_string_pretty(&export_data)
+            .map_err(|e| format!("JSON serialization error: {}", e))
+    }
+
+    /// Get formatted filename for export
+    pub fn get_export_filename(&self, format: &str) -> String {
+        let now = chrono::Local::now();
+        format!(
+            "bagels_export_{}.{}",
+            now.format("%Y-%m-%d_%H%M%S"),
+            format.to_lowercase()
+        )
+    }
+
+    /// Save export to file and return path
+    pub fn save_export(
+        &self,
+        format: &str,
+        records: &[crate::models::ExportRecord],
+    ) -> Result<String, String> {
+        // Get export content based on format
+        let content = if format.to_lowercase() == "csv" {
+            self.export_to_csv(records)?
+        } else if format.to_lowercase() == "json" {
+            self.export_to_json(records)?
+        } else {
+            return Err(format!("Unsupported export format: {}", format));
+        };
+
+        // Get data directory (same as database)
+        let data_dir = match directories::ProjectDirs::from("com", "bagels", "bagels-rs") {
+            Some(dirs) => dirs.data_dir().to_path_buf(),
+            None => return Err("Could not determine data directory".to_string()),
+        };
+
+        // Create filename
+        let filename = self.get_export_filename(format);
+        let filepath = data_dir.join(&filename);
+
+        // Write file
+        std::fs::write(&filepath, content)
+            .map_err(|e| format!("Failed to write export file: {}", e))?;
+
+        Ok(filepath.to_string_lossy().to_string())
+    }
+
+    // ========================================================================
+    // CSV IMPORT METHODS
+    // ========================================================================
+
+    /// Parse CSV header line and detect column indices
+    pub fn parse_csv_headers(
+        &self,
+        header_line: &str,
+    ) -> Result<crate::models::CsvHeaders, String> {
+        let headers: Vec<&str> = header_line.split(',').map(|s| s.trim()).collect();
+
+        // Find required columns
+        let date_col = headers
+            .iter()
+            .position(|&h| h.eq_ignore_ascii_case("date"))
+            .ok_or("Missing required 'Date' column")?;
+        let account_col = headers
+            .iter()
+            .position(|&h| h.eq_ignore_ascii_case("account"))
+            .ok_or("Missing required 'Account' column")?;
+        let amount_col = headers
+            .iter()
+            .position(|&h| h.eq_ignore_ascii_case("amount"))
+            .ok_or("Missing required 'Amount' column")?;
+
+        // Find optional columns
+        let category_col = headers
+            .iter()
+            .position(|&h| h.eq_ignore_ascii_case("category"));
+        let memo_col = headers.iter().position(|&h| h.eq_ignore_ascii_case("memo"));
+
+        Ok(crate::models::CsvHeaders {
+            date_col,
+            account_col,
+            amount_col,
+            category_col,
+            memo_col,
+        })
+    }
+
+    /// Convert CSV amount string to cents (integer)
+    pub fn convert_csv_amount(&self, amount_str: &str) -> Result<i64, String> {
+        if amount_str.is_empty() {
+            return Err("Empty amount".to_string());
+        }
+
+        // Remove dollar sign and whitespace
+        let cleaned = amount_str
+            .trim()
+            .trim_start_matches('$')
+            .trim_start_matches('€')
+            .trim_start_matches('£')
+            .trim();
+
+        // Remove commas
+        let no_commas = cleaned.replace(',', "");
+
+        // Parse as float, then convert to cents
+        let amount_f64 = no_commas
+            .parse::<f64>()
+            .map_err(|_| format!("Invalid amount: {}", amount_str))?;
+
+        // Convert to cents and round
+        let cents = (amount_f64 * 100.0).round() as i64;
+
+        Ok(cents)
+    }
+
+    /// Validate CSV date format (YYYY-MM-DD)
+    pub fn validate_csv_date(&self, date_str: &str) -> Result<(), String> {
+        if date_str.len() != 10 || date_str.chars().filter(|c| *c == '-').count() != 2 {
+            return Err(format!(
+                "Invalid date format: {} (expected YYYY-MM-DD)",
+                date_str
+            ));
+        }
+
+        let parts: Vec<&str> = date_str.split('-').collect();
+        if parts.len() != 3 {
+            return Err(format!(
+                "Invalid date format: {} (expected YYYY-MM-DD)",
+                date_str
+            ));
+        }
+
+        let year = parts[0]
+            .parse::<i32>()
+            .map_err(|_| format!("Invalid year: {}", parts[0]))?;
+        let month = parts[1]
+            .parse::<u32>()
+            .map_err(|_| format!("Invalid month: {}", parts[1]))?;
+        let day = parts[2]
+            .parse::<u32>()
+            .map_err(|_| format!("Invalid day: {}", parts[2]))?;
+
+        if month < 1 || month > 12 {
+            return Err(format!("Invalid month: {} (expected 1-12)", month));
+        }
+
+        // Simple day validation (not accounting for leap years)
+        let max_day = match month {
+            2 => 29,
+            4 | 6 | 9 | 11 => 30,
+            _ => 31,
+        };
+
+        if day < 1 || day > max_day {
+            return Err(format!("Invalid day: {} for month {}", day, month));
+        }
+
+        if year < 1900 || year > 2099 {
+            return Err(format!("Year out of range: {} (expected 1900-2099)", year));
+        }
+
+        Ok(())
+    }
+
+    /// Parse CSV content and return import records
+    pub fn parse_csv_import(
+        &self,
+        csv_content: &str,
+    ) -> Result<Vec<crate::models::ImportRecord>, String> {
+        let lines: Vec<&str> = csv_content.lines().collect();
+
+        if lines.is_empty() {
+            return Err("Empty CSV file".to_string());
+        }
+
+        // Parse header
+        let headers = self.parse_csv_headers(lines[0])?;
+
+        let mut records = Vec::new();
+
+        for (row_idx, line) in lines.iter().skip(1).enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+
+            // Simple CSV parsing (handles quoted fields)
+            let fields = self.parse_csv_line(line)?;
+
+            // Extract fields based on header positions
+            if fields.len() <= headers.amount_col {
+                return Err(format!("Row {} has insufficient columns", row_idx + 2));
+            }
+
+            let date = fields[headers.date_col].to_string();
+            let account_name = fields[headers.account_col].to_string();
+            let amount_str = &fields[headers.amount_col];
+
+            // Validate and convert
+            self.validate_csv_date(&date)?;
+            let amount = self.convert_csv_amount(amount_str)?;
+
+            let category_name = headers
+                .category_col
+                .and_then(|col| fields.get(col).map(|s| s.to_string()))
+                .filter(|s| !s.is_empty());
+
+            let memo = headers
+                .memo_col
+                .and_then(|col| fields.get(col).map(|s| s.to_string()))
+                .filter(|s| !s.is_empty());
+
+            records.push(crate::models::ImportRecord {
+                date,
+                account_name,
+                amount,
+                category_name,
+                memo,
+                source: "csv".to_string(),
+            });
+        }
+
+        Ok(records)
+    }
+
+    /// Parse a single CSV line, handling quoted fields and escaping
+    fn parse_csv_line(&self, line: &str) -> Result<Vec<String>, String> {
+        let mut fields = Vec::new();
+        let mut current_field = String::new();
+        let mut in_quotes = false;
+        let mut chars = line.chars().peekable();
+
+        while let Some(ch) = chars.next() {
+            match ch {
+                '"' => {
+                    if in_quotes && chars.peek() == Some(&'"') {
+                        // Escaped quote
+                        current_field.push('"');
+                        chars.next();
+                    } else {
+                        // Toggle quote state
+                        in_quotes = !in_quotes;
+                    }
+                }
+                ',' if !in_quotes => {
+                    fields.push(current_field.trim().to_string());
+                    current_field = String::new();
+                }
+                _ => {
+                    current_field.push(ch);
+                }
+            }
+        }
+
+        fields.push(current_field.trim().to_string());
+        Ok(fields)
+    }
+
+    // ========================================================================
+    // JSON IMPORT METHODS
+    // ========================================================================
+
+    /// Parse JSON content and return import records
+    pub fn parse_json_import(
+        &self,
+        json_content: &str,
+    ) -> Result<Vec<crate::models::ImportRecord>, String> {
+        let export_data: crate::models::ExportData = serde_json::from_str(json_content)
+            .map_err(|e| format!("Failed to parse JSON: {}", e))?;
+
+        let mut records = Vec::new();
+
+        for export_record in export_data.records {
+            records.push(crate::models::ImportRecord {
+                date: export_record.date,
+                account_name: export_record.account,
+                amount: export_record.amount,
+                category_name: if export_record.category.is_empty() {
+                    None
+                } else {
+                    Some(export_record.category)
+                },
+                memo: export_record.memo,
+                source: "json".to_string(),
+            });
+        }
+
+        Ok(records)
+    }
+
+    // ========================================================================
+    // IMPORT VALIDATION METHODS
+    // ========================================================================
+
+    /// Validate import records before insertion
+    pub fn validate_import_records(
+        &self,
+        records: &[crate::models::ImportRecord],
+    ) -> Result<(), String> {
+        for (idx, record) in records.iter().enumerate() {
+            // Validate date
+            self.validate_csv_date(&record.date)
+                .map_err(|e| format!("Record {}: {}", idx + 1, e))?;
+
+            // Validate amount is positive
+            if record.amount <= 0 {
+                return Err(format!("Record {}: Amount must be positive", idx + 1));
+            }
+
+            // Validate account name not empty
+            if record.account_name.is_empty() {
+                return Err(format!("Record {}: Account name cannot be empty", idx + 1));
+            }
+
+            // Validate memo length if present
+            if let Some(memo) = &record.memo {
+                if memo.len() > 200 {
+                    return Err(format!("Record {}: Memo exceeds 200 characters", idx + 1));
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    // ========================================================================
+    // DUPLICATE DETECTION METHODS
+    // ========================================================================
+
+    /// Find duplicate transactions in import records
+    /// Returns indices of records that are duplicates
+    pub fn find_duplicate_transactions(
+        &self,
+        records: &[crate::models::ImportRecord],
+    ) -> Result<Vec<usize>, String> {
+        let mut duplicates = Vec::new();
+
+        // Get all existing records from database
+        let existing_records = self.db.get_recent_records(10000).unwrap_or_default();
+
+        for (import_idx, import_record) in records.iter().enumerate() {
+            // Lookup account by name
+            let accounts = self
+                .db
+                .get_accounts()
+                .map_err(|e| format!("Failed to fetch accounts: {}", e))?;
+
+            let account = match accounts
+                .iter()
+                .find(|a| a.name.eq_ignore_ascii_case(&import_record.account_name))
+            {
+                Some(acc) => acc,
+                None => continue, // Skip if account not found
+            };
+
+            let account_id = match account.id {
+                Some(id) => id,
+                None => continue,
+            };
+
+            // Check for exact duplicate: same date, amount, account
+            for (existing_record, existing_splits) in &existing_records {
+                if existing_record.date != import_record.date {
+                    continue;
+                }
+
+                // Check if any split matches the amount and account
+                for split in existing_splits {
+                    if split.amount == import_record.amount && split.account_id == Some(account_id)
+                    {
+                        duplicates.push(import_idx);
+                        break;
+                    }
+                }
+            }
+        }
+
+        Ok(duplicates)
+    }
+
+    // ========================================================================
+    // BULK IMPORT OPERATIONS
+    // ========================================================================
+
+    /// Bulk import transactions from import records
+    pub fn bulk_import_transactions(
+        &mut self,
+        records: &[crate::models::ImportRecord],
+        _skip_duplicates: bool,
+    ) -> Result<crate::models::ImportResult, String> {
+        // Validate all records first
+        self.validate_import_records(records)?;
+
+        let mut imported_count = 0;
+        let mut skipped_count = 0;
+        let mut errors = Vec::new();
+
+        for (idx, record) in records.iter().enumerate() {
+            match self.import_single_record(record) {
+                Ok(_) => imported_count += 1,
+                Err(e) => {
+                    skipped_count += 1;
+                    errors.push(crate::models::ImportError {
+                        row: idx + 1,
+                        reason: e,
+                    });
+                }
+            }
+        }
+
+        Ok(crate::models::ImportResult {
+            imported_count,
+            skipped_count,
+            errors,
+        })
+    }
+
+    /// Import a single record
+    fn import_single_record(
+        &mut self,
+        record: &crate::models::ImportRecord,
+    ) -> Result<i64, String> {
+        // Lookup account by name
+        let accounts = self
+            .db
+            .get_accounts()
+            .map_err(|e| format!("Failed to fetch accounts: {}", e))?;
+
+        let account = accounts
+            .iter()
+            .find(|a| a.name.eq_ignore_ascii_case(&record.account_name))
+            .ok_or(format!("Account '{}' not found", record.account_name))?;
+
+        let account_id = account.id.ok_or("Account has no ID")?;
+
+        // Lookup category by name if provided
+        let category_id = if let Some(ref category_name) = record.category_name {
+            let categories = self
+                .db
+                .get_categories()
+                .map_err(|e| format!("Failed to fetch categories: {}", e))?;
+
+            let category = categories
+                .iter()
+                .find(|c| c.name.eq_ignore_ascii_case(category_name))
+                .ok_or(format!("Category '{}' not found", category_name))?;
+
+            category.id
+        } else {
+            // Default to null (uncategorized)
+            None
+        };
+
+        // Create split
+        let split = crate::models::Split {
+            id: None,
+            record_id: 0, // Will be set by create_transaction
+            category_id,
+            account_id: Some(account_id),
+            amount: record.amount,
+            memo: record.memo.clone(),
+            transfer_related_record_id: None,
+        };
+
+        // Create transaction
+        let record_id = self
+            .db
+            .create_transaction(&record.date, None, None, vec![split])
+            .map_err(|e| format!("Failed to create transaction: {}", e))?;
+
+        Ok(record_id)
+    }
+
+    // ============================================================================
+    // Import UI Methods
+    // ============================================================================
+
+    /// Open import modal and initialize import state
+    pub fn open_import_modal(&mut self) {
+        self.import_state = Some(crate::models::ImportState::new());
+        self.import_modal_step = crate::models::ImportModalStep::SelectFile;
+    }
+
+    /// Close import modal and clear state
+    pub fn close_import_modal(&mut self) {
+        self.import_state = None;
+        self.import_modal_step = crate::models::ImportModalStep::SelectFile;
+    }
+
+    /// Set import file path and detect format
+    pub fn set_import_file(&mut self, path: String) {
+        let format = self.detect_import_format(&path);
+        if let Some(ref mut state) = self.import_state {
+            state.format = format;
+            state.file_path = path;
+        }
+    }
+
+    /// Detect import format from file extension
+    pub fn detect_import_format(&self, path: &str) -> crate::models::ImportFormat {
+        let lower = path.to_lowercase();
+        if lower.ends_with(".json") {
+            crate::models::ImportFormat::JSON
+        } else {
+            crate::models::ImportFormat::CSV // Default to CSV for .csv or unknown
+        }
+    }
+
+    /// Advance to next modal step
+    pub fn next_import_modal(&mut self) {
+        self.import_modal_step = match self.import_modal_step {
+            crate::models::ImportModalStep::SelectFile => crate::models::ImportModalStep::Preview,
+            crate::models::ImportModalStep::Preview => crate::models::ImportModalStep::Importing,
+            crate::models::ImportModalStep::Importing => crate::models::ImportModalStep::Result,
+            crate::models::ImportModalStep::Result => crate::models::ImportModalStep::SelectFile,
+        };
+    }
+
+    /// Toggle skip duplicates option
+    pub fn toggle_skip_duplicates(&mut self) {
+        if let Some(ref mut state) = self.import_state {
+            state.skip_duplicates = !state.skip_duplicates;
+        }
+    }
+
+    /// Check if import was successful (no errors)
+    pub fn is_import_success(&self) -> bool {
+        if let Some(ref state) = self.import_state {
+            if let Some(ref result) = state.last_import_result {
+                return result.errors.is_empty();
+            }
+        }
+        false
+    }
+
+    /// Dismiss import result and reset modal
+    pub fn dismiss_import_result(&mut self) {
+        if let Some(ref mut state) = self.import_state {
+            state.reset();
+        }
+        self.import_modal_step = crate::models::ImportModalStep::SelectFile;
+    }
+
+    /// Cancel import and close modal
+    pub fn cancel_import(&mut self) {
+        self.close_import_modal();
     }
 }

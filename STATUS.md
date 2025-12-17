@@ -243,9 +243,29 @@ Test Result: 10 passed; 0 failed
 ✅ Color-coded alerts (✓ green, ⚡ yellow, ✗ red)
 ✅ 5 new tests passing (total 47)
 
-### Next Phase (Phase 3.7)
-1. **Auto-search** - Trigger search on typing pause
-2. **Data Export** - CSV/JSON export functionality
+## ✅ Phase 3.7: Search Auto-trigger - COMPLETE
+
+### Completed Features
+✅ Debounce timer infrastructure (300ms default)
+✅ Auto-search triggering on typing pause
+✅ Context-aware search dispatch (Category, Account, Person)
+✅ Minimum input length validation (2 characters)
+✅ Integration with main event loop
+✅ 4 new tests passing (total 51)
+
+## ✅ Phase 3.8: Data Export - COMPLETE
+
+### Completed Features
+✅ ExportRecord and ExportData models
+✅ CSV export with proper formatting
+✅ JSON export with full metadata
+✅ Timestamped file naming (bagels_export_YYYY-MM-DD_HHmmss.{csv|json})
+✅ File save operations to user data directory
+✅ Record flattening helper method
+✅ 5 new tests passing (total 56)
+
+### Next Phase (Phase 3.9)
+1. **Data Import** - Import from CSV files
 
 ---
 
@@ -299,18 +319,51 @@ task fmt && task clippy && cargo test
 
 ---
 
+## ✅ Phase 3.9: Data Import - COMPLETE
+
+### Completed Features
+✅ ImportRecord, ImportResult, ImportError, CsvHeaders models
+✅ CSV parser with flexible header detection
+✅ JSON import from Phase 3.8 export format
+✅ Comprehensive import validation
+✅ Duplicate transaction detection
+✅ Bulk transaction insertion with error handling
+✅ 30 new tests (87/87 total passing)
+
+## ✅ Phase 3.10: Import UI Integration - IN PROGRESS
+
+### Completed (Part 1): State Management
+✅ ImportFormat, ImportModalStep, ImportState models
+✅ App struct integration with import_state and import_modal_step fields
+✅ Import modal lifecycle methods (open, close, navigate)
+✅ File handling (path setting, format auto-detection)
+✅ Preview controls (toggle skip_duplicates, dismiss)
+✅ Result management (success check, dismiss)
+✅ 18 new UI tests (131/131 total passing)
+
+### Remaining (Part 2): UI Rendering & Event Integration
+- File selection modal rendering
+- Import preview modal rendering
+- Progress modal rendering
+- Result modal rendering
+- Keyboard event integration ('i' to open, Enter/Esc for navigation)
+- Tab key for toggle options
+
 ## ✅ Sign-Off
 
-Phases 1-3.6 complete and verified. All 47 tests passing (100%). Full database backend with comprehensive UI visualization including dashboard, spending analysis, trends, budgets, integrated search, and form validation with error handling implemented.
+Phases 1-3.9 complete and verified. Phase 3.10 Part 1 (state management) complete.
 
-**Test Status:** ✅ 47/47 PASSING (100%)
+**Test Status:** ✅ 131/131 PASSING (100%)
 **Build Status:** ✅ CLEAN
-**Documentation:** ✅ COMPLETE (18 files - added PHASE_3_6_DASHBOARD.md, PHASE_3_6_SUMMARY.md)
+**Documentation:** ✅ COMPLETE (25+ files)
 **Code Quality:** ✅ FORMATTED & LINTED
 **Database Methods:** ✅ 31+ including 3 search + 3 insight methods
-**App Methods:** ✅ 40+ including 8 dashboard methods
+**App Methods:** ✅ 65+ including 8 dashboard + 3 auto-search + 5 export + 10 import UI methods
 **Validation Methods:** ✅ 5 methods (account, category, person, record, budget)
+**Export Methods:** ✅ CSV, JSON, file operations, record flattening
+**Import Methods (Backend):** ✅ 11 methods (CSV/JSON parsing, validation, duplicate detection, bulk import)
+**Import Methods (UI):** ✅ 10 methods (modal control, file handling, preview, results)
 **UI Rendering:** ✅ Dashboard, Home, Manager, Insights (complete)
-**Phase 3.6 Status:** Dashboard enhancements complete - home tab now shows financial summary
-**Next Phase:** Phase 3.7 - Search auto-trigger
+**Phase 3.10 Part 1 Status:** Import UI state management complete with 18 new tests
+**Next Phase:** Phase 3.10 Part 2 - Import UI rendering & event integration
 

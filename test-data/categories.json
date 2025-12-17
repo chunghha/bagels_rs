@@ -1,0 +1,102 @@
+[
+  {
+    "id": 1,
+    "name": "Salary",
+    "parent_id": null
+  },
+  {
+    "id": 2,
+    "name": "Rent",
+    "parent_id": null
+  },
+  {
+    "id": 3,
+    "name": "Groceries",
+    "parent_id": null
+  },
+  {
+    "id": 4,
+    "name": "Entertainment",
+    "parent_id": null
+  },
+  {
+    "id": 5,
+    "name": "Food & Dining",
+    "parent_id": null
+  },
+  {
+    "id": 6,
+    "name": "Transportation",
+    "parent_id": null
+  },
+  {
+    "id": 7,
+    "name": "Utilities",
+    "parent_id": null
+  },
+  {
+    "id": 8,
+    "name": "Insurance",
+    "parent_id": null
+  },
+  {
+    "id": 9,
+    "name": "Travel",
+    "parent_id": null
+  },
+  {
+    "id": 10,
+    "name": "Health & Fitness",
+    "parent_id": null
+  },
+  {
+    "id": 11,
+    "name": "Shopping",
+    "parent_id": null
+  },
+  {
+    "id": 12,
+    "name": "Software",
+    "parent_id": null
+  },
+  {
+    "id": 13,
+    "name": "Freelance",
+    "parent_id": null
+  },
+  {
+    "id": 14,
+    "name": "Transfer",
+    "parent_id": null
+  },
+  {
+    "id": 15,
+    "name": "Refund",
+    "parent_id": null
+  },
+  {
+    "id": 16,
+    "name": "Reimbursement",
+    "parent_id": null
+  },
+  {
+    "id": 17,
+    "name": "Investment",
+    "parent_id": null
+  },
+  {
+    "id": 18,
+    "name": "Pets",
+    "parent_id": null
+  },
+  {
+    "id": 19,
+    "name": "Electronics",
+    "parent_id": null
+  },
+  {
+    "id": 20,
+    "name": "Uncategorized",
+    "parent_id": null
+  }
+]

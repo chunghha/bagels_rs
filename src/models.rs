@@ -113,3 +113,158 @@ pub struct DashboardData {
     pub top_categories: Vec<(Category, i64, f32)>,      // (category, amount, percentage)
     pub recent_transactions: Vec<(Record, Vec<Split>)>, // Last 5 transactions
 }
+
+/// Single record for export (CSV/JSON)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExportRecord {
+    pub date: String,           // ISO 8601 YYYY-MM-DD
+    pub account: String,        // Account name
+    pub amount: i64,            // Amount in cents
+    pub amount_display: String, // Formatted as $X.XX
+    pub category: String,       // Category name
+    pub memo: Option<String>,   // Optional memo/note
+}
+
+/// Export data container with metadata
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExportData {
+    pub exported_at: String,            // ISO 8601 timestamp
+    pub export_count: usize,            // Number of records exported
+    pub export_format: String,          // "csv" or "json"
+    pub filter_applied: Option<String>, // Filter description if any
+    pub records: Vec<ExportRecord>,     // Exported records
+}
+
+/// Single record for import from CSV/JSON
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportRecord {
+    pub date: String,                  // ISO 8601 YYYY-MM-DD
+    pub account_name: String,          // Account name (lookup)
+    pub amount: i64,                   // Amount in cents
+    pub category_name: Option<String>, // Category name (optional lookup)
+    pub memo: Option<String>,          // Optional memo/note
+    pub source: String,                // "csv" or "json"
+}
+
+impl Default for ImportRecord {
+    fn default() -> Self {
+        ImportRecord {
+            date: String::new(),
+            account_name: String::new(),
+            amount: 0,
+            category_name: None,
+            memo: None,
+            source: String::new(),
+        }
+    }
+}
+
+/// Result of import operation
+#[derive(Debug, Clone)]
+pub struct ImportResult {
+    pub imported_count: usize,
+    pub skipped_count: usize,
+    pub errors: Vec<ImportError>,
+}
+
+/// Single import error
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportError {
+    pub row: usize,
+    pub reason: String,
+}
+
+/// CSV column headers mapping
+#[derive(Debug, Clone)]
+pub struct CsvHeaders {
+    pub date_col: usize,
+    pub account_col: usize,
+    pub amount_col: usize,
+    pub category_col: Option<usize>,
+    pub memo_col: Option<usize>,
+}
+
+/// Import format detection
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImportFormat {
+    CSV,
+    JSON,
+}
+
+/// Current step in import modal wizard
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImportModalStep {
+    SelectFile,
+    Preview,
+    Importing,
+    Result,
+}
+
+/// State management for import operations
+#[derive(Debug, Clone)]
+pub struct ImportState {
+    pub file_path: String,
+    pub format: ImportFormat,
+    pub records_to_import: Vec<ImportRecord>,
+    pub duplicate_indices: Vec<usize>,
+    pub skip_duplicates: bool,
+    pub is_importing: bool,
+    pub import_progress: usize,
+    pub last_import_result: Option<ImportResult>,
+    pub import_error: Option<String>,
+}
+
+impl Default for ImportState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ImportState {
+    /// Create new import state
+    pub fn new() -> Self {
+        ImportState {
+            file_path: String::new(),
+            format: ImportFormat::CSV,
+            records_to_import: Vec::new(),
+            duplicate_indices: Vec::new(),
+            skip_duplicates: false,
+            is_importing: false,
+            import_progress: 0,
+            last_import_result: None,
+            import_error: None,
+        }
+    }
+
+    /// Clear all state for new import
+    pub fn reset(&mut self) {
+        self.file_path.clear();
+        self.format = ImportFormat::CSV;
+        self.records_to_import.clear();
+        self.duplicate_indices.clear();
+        self.skip_duplicates = false;
+        self.is_importing = false;
+        self.import_progress = 0;
+        self.last_import_result = None;
+        self.import_error = None;
+    }
+
+    /// Get total records (excluding duplicates if skip_duplicates is true)
+    pub fn total_records_to_import(&self) -> usize {
+        if self.skip_duplicates {
+            self.records_to_import.len() - self.duplicate_indices.len()
+        } else {
+            self.records_to_import.len()
+        }
+    }
+
+    /// Get number of non-duplicate records
+    pub fn non_duplicate_count(&self) -> usize {
+        self.records_to_import.len() - self.duplicate_indices.len()
+    }
+
+    /// Get number of detected duplicates
+    pub fn duplicate_count(&self) -> usize {
+        self.duplicate_indices.len()
+    }
+}

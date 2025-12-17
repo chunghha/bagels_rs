@@ -1,0 +1,190 @@
+[
+  {
+    "id": 1,
+    "name": "My Employer"
+  },
+  {
+    "id": 2,
+    "name": "Sunny Apartments LLC"
+  },
+  {
+    "id": 3,
+    "name": "Whole Foods Market"
+  },
+  {
+    "id": 4,
+    "name": "Netflix"
+  },
+  {
+    "id": 5,
+    "name": "Shell Gas Station"
+  },
+  {
+    "id": 6,
+    "name": "Con Edison"
+  },
+  {
+    "id": 7,
+    "name": "Internal Transfer"
+  },
+  {
+    "id": 8,
+    "name": "Spotify"
+  },
+  {
+    "id": 9,
+    "name": "Amazon"
+  },
+  {
+    "id": 10,
+    "name": "Freelance Client"
+  },
+  {
+    "id": 11,
+    "name": "Uber"
+  },
+  {
+    "id": 12,
+    "name": "Blue Cross Insurance"
+  },
+  {
+    "id": 13,
+    "name": "Chipotle"
+  },
+  {
+    "id": 14,
+    "name": "Best Buy"
+  },
+  {
+    "id": 15,
+    "name": "Planet Fitness"
+  },
+  {
+    "id": 16,
+    "name": "Starbucks"
+  },
+  {
+    "id": 17,
+    "name": "Trader Joe's"
+  },
+  {
+    "id": 18,
+    "name": "Tax Refund"
+  },
+  {
+    "id": 19,
+    "name": "DoorDash"
+  },
+  {
+    "id": 20,
+    "name": "Verizon"
+  },
+  {
+    "id": 21,
+    "name": "United Airlines"
+  },
+  {
+    "id": 22,
+    "name": "Hilton Hotels"
+  },
+  {
+    "id": 23,
+    "name": "Client Reimbursement"
+  },
+  {
+    "id": 24,
+    "name": "CVS Pharmacy"
+  },
+  {
+    "id": 25,
+    "name": "The Capital Grille"
+  },
+  {
+    "id": 26,
+    "name": "Costco"
+  },
+  {
+    "id": 27,
+    "name": "Adobe Creative Cloud"
+  },
+  {
+    "id": 28,
+    "name": "iCloud"
+  },
+  {
+    "id": 29,
+    "name": "AMC Theatres"
+  },
+  {
+    "id": 30,
+    "name": "AT&T Internet"
+  },
+  {
+    "id": 31,
+    "name": "Side Project Inc"
+  },
+  {
+    "id": 32,
+    "name": "Dr. Smith DDS"
+  },
+  {
+    "id": 33,
+    "name": "State Farm"
+  },
+  {
+    "id": 34,
+    "name": "OpenAI"
+  },
+  {
+    "id": 35,
+    "name": "PetSmart"
+  },
+  {
+    "id": 36,
+    "name": "Lyft"
+  },
+  {
+    "id": 37,
+    "name": "REI"
+  },
+  {
+    "id": 38,
+    "name": "Southwest Airlines"
+  },
+  {
+    "id": 39,
+    "name": "Safeway"
+  },
+  {
+    "id": 40,
+    "name": "Dividend Payment"
+  },
+  {
+    "id": 41,
+    "name": "Unknown Merchant"
+  },
+  {
+    "id": 42,
+    "name": "Target"
+  },
+  {
+    "id": 43,
+    "name": "HBO Max"
+  },
+  {
+    "id": 44,
+    "name": "Cloudflare"
+  },
+  {
+    "id": 45,
+    "name": "Vanguard VTSAX"
+  },
+  {
+    "id": 46,
+    "name": "Lemonade Pet"
+  },
+  {
+    "id": 47,
+    "name": "The Atlantic"
+  }
+]

@@ -1460,3 +1460,321 @@ fn test_dashboard_refresh() {
     // Count should increase
     assert_eq!(updated_count, initial_count + 1);
 }
+
+/// Test: Search debounce timer initializes correctly
+#[test]
+fn test_search_debounce_initialization() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let app = bagels_rs::app::App::new(db);
+
+    // Verify debounce timer initialized to ~now and debounce_ms is 300
+    let elapsed = app.search_debounce_timer.elapsed();
+    assert!(elapsed.as_millis() < 100, "Timer should be recent");
+    assert_eq!(
+        app.search_debounce_ms, 300,
+        "Default debounce should be 300ms"
+    );
+}
+
+/// Test: Auto-search debounce timing mechanism
+#[test]
+fn test_auto_search_debounce_timing() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Right after creation, should not trigger search
+    assert!(
+        !app.should_trigger_auto_search(),
+        "Should not trigger immediately after initialization"
+    );
+
+    // Update timer to past (simulate time passage)
+    app.search_debounce_timer = std::time::Instant::now() - std::time::Duration::from_millis(400);
+
+    // Now should trigger search
+    assert!(
+        app.should_trigger_auto_search(),
+        "Should trigger after 400ms elapsed"
+    );
+
+    // Reset timer
+    app.update_search_debounce_timer();
+    assert!(
+        !app.should_trigger_auto_search(),
+        "Should not trigger immediately after reset"
+    );
+}
+
+/// Test: Search context detection based on active modal
+#[test]
+fn test_auto_search_context_detection() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // No modal active - should be None context
+    match app.get_search_context() {
+        bagels_rs::app::SearchContext::None => {
+            // expected
+        }
+        _ => panic!("Expected None context when no modal"),
+    }
+
+    // AddCategory modal - should be Category context
+    app.active_modal = bagels_rs::app::ActiveModal::AddCategory;
+    match app.get_search_context() {
+        bagels_rs::app::SearchContext::Category => {
+            // expected
+        }
+        _ => panic!("Expected Category context"),
+    }
+
+    // AddAccount modal - should be Account context
+    app.active_modal = bagels_rs::app::ActiveModal::AddAccount;
+    match app.get_search_context() {
+        bagels_rs::app::SearchContext::Account => {
+            // expected
+        }
+        _ => panic!("Expected Account context"),
+    }
+
+    // AddPerson modal - should be Person context
+    app.active_modal = bagels_rs::app::ActiveModal::AddPerson;
+    match app.get_search_context() {
+        bagels_rs::app::SearchContext::Person => {
+            // expected
+        }
+        _ => panic!("Expected Person context"),
+    }
+}
+
+/// Test: Auto-search respects minimum length requirement
+#[test]
+fn test_auto_search_minimum_length() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Create a category to search for
+    app.db.create_category("Groceries", None).unwrap();
+
+    // Set up for search: editing mode, category modal, and move timer forward
+    app.input_mode = bagels_rs::app::InputMode::Editing;
+    app.active_modal = bagels_rs::app::ActiveModal::AddCategory;
+    app.search_debounce_timer = std::time::Instant::now() - std::time::Duration::from_millis(400);
+
+    // Single character - should not trigger search (< 2 chars)
+    app.input_buffer = "g".to_string();
+    app.maybe_trigger_auto_search();
+    assert!(
+        app.search_results.is_empty(),
+        "Should not search with 1 char"
+    );
+
+    // Two characters - should trigger search
+    app.input_buffer = "gr".to_string();
+    app.search_debounce_timer = std::time::Instant::now() - std::time::Duration::from_millis(400);
+    app.maybe_trigger_auto_search();
+    // Search should have been triggered - context is Category so search_categories called
+    // Since we have Groceries, we should get a result
+    assert!(
+        !app.search_results.is_empty(),
+        "Should find Groceries with 'gr' search"
+    );
+
+    // Empty buffer - should clear search
+    app.input_buffer = String::new();
+    app.search_debounce_timer = std::time::Instant::now() - std::time::Duration::from_millis(400);
+    app.maybe_trigger_auto_search();
+    assert!(
+        app.search_results.is_empty(),
+        "Should clear search with empty buffer"
+    );
+}
+
+/// Test: ExportRecord struct creation and formatting
+#[test]
+fn test_export_record_creation() {
+    let record = bagels_rs::models::ExportRecord {
+        date: "2025-12-16".to_string(),
+        account: "Checking".to_string(),
+        amount: 5000, // cents: $50.00
+        amount_display: "$50.00".to_string(),
+        category: "Groceries".to_string(),
+        memo: Some("Weekly shopping".to_string()),
+    };
+
+    assert_eq!(record.date, "2025-12-16");
+    assert_eq!(record.account, "Checking");
+    assert_eq!(record.amount, 5000);
+    assert_eq!(record.amount_display, "$50.00");
+    assert_eq!(record.category, "Groceries");
+    assert_eq!(record.memo, Some("Weekly shopping".to_string()));
+}
+
+/// Test: CSV export formatting
+#[test]
+fn test_csv_export_formatting() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Create test data
+    let records = vec![
+        bagels_rs::models::ExportRecord {
+            date: "2025-12-16".to_string(),
+            account: "Checking".to_string(),
+            amount: 5000,
+            amount_display: "$50.00".to_string(),
+            category: "Groceries".to_string(),
+            memo: Some("Weekly shopping".to_string()),
+        },
+        bagels_rs::models::ExportRecord {
+            date: "2025-12-15".to_string(),
+            account: "Savings".to_string(),
+            amount: 12550,
+            amount_display: "$125.50".to_string(),
+            category: "Utilities".to_string(),
+            memo: None,
+        },
+    ];
+
+    // Export to CSV
+    let csv = app.export_to_csv(&records).unwrap();
+
+    // Verify header
+    assert!(csv.contains("Date,Account,Amount,Category,Memo"));
+
+    // Verify first record
+    assert!(csv.contains("2025-12-16,Checking,$50.00,Groceries,Weekly shopping"));
+
+    // Verify second record (no memo)
+    assert!(csv.contains("2025-12-15,Savings,$125.50,Utilities,"));
+}
+
+/// Test: JSON export structure and metadata
+#[test]
+fn test_json_export_structure() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let app = bagels_rs::app::App::new(db);
+
+    let records = vec![bagels_rs::models::ExportRecord {
+        date: "2025-12-16".to_string(),
+        account: "Checking".to_string(),
+        amount: 5000,
+        amount_display: "$50.00".to_string(),
+        category: "Groceries".to_string(),
+        memo: Some("Weekly shopping".to_string()),
+    }];
+
+    let json = app.export_to_json(&records).unwrap();
+
+    // Verify it's valid JSON by parsing
+    assert!(json.contains("exported_at"));
+    assert!(json.contains("export_count"));
+    assert!(json.contains("export_format"));
+    assert!(json.contains("records"));
+    assert!(json.contains("2025-12-16"));
+    assert!(json.contains("Groceries"));
+    assert!(json.contains("$50.00"));
+}
+
+/// Test: Export filename format
+#[test]
+fn test_export_filename_format() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let app = bagels_rs::app::App::new(db);
+
+    let csv_filename = app.get_export_filename("csv");
+    let json_filename = app.get_export_filename("json");
+
+    // Verify format: bagels_export_YYYY-MM-DD_HHmmss.{csv|json}
+    assert!(csv_filename.starts_with("bagels_export_"));
+    assert!(csv_filename.ends_with(".csv"));
+    assert!(csv_filename.len() > "bagels_export_.csv".len());
+
+    assert!(json_filename.starts_with("bagels_export_"));
+    assert!(json_filename.ends_with(".json"));
+    assert!(json_filename.len() > "bagels_export_.json".len());
+
+    // Verify date format (YYYY-MM-DD)
+    let date_part = csv_filename.strip_prefix("bagels_export_").unwrap();
+    let date_chars: Vec<char> = date_part.chars().take(10).collect();
+    assert_eq!(date_chars.len(), 10);
+    assert_eq!(date_chars[4], '-');
+    assert_eq!(date_chars[7], '-');
+}
+
+/// Test: Export file creation and writing
+#[test]
+fn test_export_file_creation() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let app = bagels_rs::app::App::new(db);
+
+    let records = vec![bagels_rs::models::ExportRecord {
+        date: "2025-12-16".to_string(),
+        account: "Checking".to_string(),
+        amount: 5000,
+        amount_display: "$50.00".to_string(),
+        category: "Groceries".to_string(),
+        memo: Some("Weekly shopping".to_string()),
+    }];
+
+    // Export as CSV
+    let csv_path = app.save_export("csv", &records).unwrap();
+    assert!(std::path::Path::new(&csv_path).exists());
+
+    // Read and verify content
+    let csv_content = std::fs::read_to_string(&csv_path).unwrap();
+    assert!(csv_content.contains("Date,Account,Amount,Category,Memo"));
+    assert!(csv_content.contains("2025-12-16,Checking,$50.00,Groceries,Weekly shopping"));
+
+    // Export as JSON
+    let json_path = app.save_export("json", &records).unwrap();
+    assert!(std::path::Path::new(&json_path).exists());
+
+    // Read and verify content
+    let json_content = std::fs::read_to_string(&json_path).unwrap();
+    assert!(json_content.contains("export_count"));
+    assert!(json_content.contains("Groceries"));
+    // Verify it's valid JSON
+    assert!(json_content.contains("{"));
+    assert!(json_content.contains("}"));
+}

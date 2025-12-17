@@ -127,22 +127,23 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                             app.input_buffer.push(c);
                             // Clear validation error when user starts typing
                             app.clear_validation_error();
-                            // Trigger search on each character for quick feedback
-                            // This would normally be filtered by context (which modal is open)
-                            // For now, just clear search on character input to keep it simple
-                            app.clear_search();
+                            // Update debounce timer for auto-search
+                            app.update_search_debounce_timer();
                         }
                         KeyCode::Backspace => {
                             app.input_buffer.pop();
                             // Clear validation error when user starts editing
                             app.clear_validation_error();
-                            // Clear search on backspace
-                            app.clear_search();
+                            // Update debounce timer for auto-search
+                            app.update_search_debounce_timer();
                         }
                         _ => {}
                     },
                 }
             }
+        } else {
+            // No key pressed during poll window - check if auto-search should trigger
+            app.maybe_trigger_auto_search();
         }
 
         if app.should_quit {
