@@ -599,9 +599,9 @@ impl Database {
         &self,
         start_date: &str,
         end_date: &str,
-    ) -> Result<Vec<(String, i64)>> {
+    ) -> Result<Vec<crate::models::CategorySpending>> {
         let mut stmt = self.conn.prepare(
-            "SELECT COALESCE(c.name, 'Uncategorized'), SUM(ABS(s.amount)) as total
+            "SELECT s.category_id, COALESCE(c.name, 'Uncategorized'), SUM(ABS(s.amount)) as total
              FROM splits s
              LEFT JOIN categories c ON s.category_id = c.id
              LEFT JOIN records r ON s.record_id = r.id
@@ -611,7 +611,165 @@ impl Database {
         )?;
 
         let iter = stmt.query_map(params![start_date, end_date], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            Ok(crate::models::CategorySpending {
+                category_id: row.get(0)?,
+                category_name: row.get(1)?,
+                total_amount: row.get(2)?,
+            })
+        })?;
+
+        let mut results = Vec::new();
+        for item in iter {
+            results.push(item?);
+        }
+        Ok(results)
+    }
+
+    /// Get monthly spending trends
+    pub fn get_monthly_trends(&self) -> Result<Vec<crate::models::TrendData>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT 
+                SUBSTR(r.date, 1, 7) as month,
+                SUM(ABS(s.amount)) as total_spending,
+                COUNT(DISTINCT r.id) as transaction_count
+             FROM splits s
+             JOIN records r ON s.record_id = r.id
+             GROUP BY SUBSTR(r.date, 1, 7)
+             ORDER BY SUBSTR(r.date, 1, 7) DESC",
+        )?;
+
+        let iter = stmt.query_map([], |row| {
+            Ok(crate::models::TrendData {
+                period: row.get(0)?,
+                total_spending: row.get(1)?,
+                transaction_count: row.get(2)?,
+            })
+        })?;
+
+        let mut results = Vec::new();
+        for item in iter {
+            results.push(item?);
+        }
+        Ok(results)
+    }
+
+    /// Get budget vs actual comparisons for a date range
+    pub fn get_budget_comparisons(
+        &self,
+        start_date: &str,
+        end_date: &str,
+    ) -> Result<Vec<crate::models::BudgetComparison>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT 
+                b.id,
+                b.name,
+                COALESCE(c.name, 'Uncategorized'),
+                b.amount,
+                COALESCE(SUM(ABS(s.amount)), 0),
+                b.period
+             FROM budgets b
+             LEFT JOIN categories c ON b.category_id = c.id
+             LEFT JOIN splits s ON s.category_id = b.category_id
+             LEFT JOIN records r ON s.record_id = r.id 
+                AND r.date >= ?1 AND r.date <= ?2
+             GROUP BY b.id
+             ORDER BY b.name ASC",
+        )?;
+
+        let iter = stmt.query_map(params![start_date, end_date], |row| {
+            Ok(crate::models::BudgetComparison {
+                budget_id: row.get(0)?,
+                budget_name: row.get(1)?,
+                category_name: row.get(2)?,
+                budget_limit: row.get(3)?,
+                actual_spending: row.get(4)?,
+                period: row.get(5)?,
+            })
+        })?;
+
+        let mut results = Vec::new();
+        for item in iter {
+            results.push(item?);
+        }
+        Ok(results)
+    }
+
+    // Autocomplete & Search Methods
+
+    /// Search categories by name prefix (case-insensitive)
+    pub fn search_categories(
+        &self,
+        search: &str,
+        limit: usize,
+    ) -> Result<Vec<crate::models::Category>> {
+        let pattern = format!("%{}%", search);
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, parent_id FROM categories 
+             WHERE LOWER(name) LIKE LOWER(?1)
+             ORDER BY name ASC
+             LIMIT ?2",
+        )?;
+
+        let iter = stmt.query_map(params![pattern, limit], |row| {
+            Ok(crate::models::Category {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                parent_id: row.get(2)?,
+            })
+        })?;
+
+        let mut results = Vec::new();
+        for item in iter {
+            results.push(item?);
+        }
+        Ok(results)
+    }
+
+    /// Search accounts by name (case-insensitive)
+    pub fn search_accounts(
+        &self,
+        search: &str,
+        limit: usize,
+    ) -> Result<Vec<crate::models::Account>> {
+        let pattern = format!("%{}%", search);
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, type, active FROM accounts 
+             WHERE LOWER(name) LIKE LOWER(?1)
+             ORDER BY name ASC
+             LIMIT ?2",
+        )?;
+
+        let iter = stmt.query_map(params![pattern, limit], |row| {
+            Ok(crate::models::Account {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                type_: row.get(2)?,
+                active: row.get(3)?,
+            })
+        })?;
+
+        let mut results = Vec::new();
+        for item in iter {
+            results.push(item?);
+        }
+        Ok(results)
+    }
+
+    /// Search people by name (case-insensitive)
+    pub fn search_people(&self, search: &str, limit: usize) -> Result<Vec<crate::models::Person>> {
+        let pattern = format!("%{}%", search);
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name FROM people 
+             WHERE LOWER(name) LIKE LOWER(?1)
+             ORDER BY name ASC
+             LIMIT ?2",
+        )?;
+
+        let iter = stmt.query_map(params![pattern, limit], |row| {
+            Ok(crate::models::Person {
+                id: row.get(0)?,
+                name: row.get(1)?,
+            })
         })?;
 
         let mut results = Vec::new();

@@ -1,4 +1,5 @@
 use crate::db::Database;
+use chrono::{Datelike, Local};
 
 pub enum CurrentTab {
     Home,
@@ -27,11 +28,18 @@ pub enum ManagerSubTab {
     Budgets,
 }
 
+pub enum InsightsSubTab {
+    Spending,
+    Trends,
+    Budgets,
+}
+
 pub struct App {
     pub db: Database,
     pub should_quit: bool,
     pub current_tab: CurrentTab,
     pub manager_sub_tab: ManagerSubTab,
+    pub insights_sub_tab: InsightsSubTab,
     pub input_mode: InputMode,
     pub active_modal: ActiveModal,
 
@@ -44,15 +52,26 @@ pub struct App {
     pub people: Vec<crate::models::Person>,
     pub budgets: Vec<crate::models::Budget>,
     pub recent_records: Vec<(crate::models::Record, Vec<crate::models::Split>)>,
+
+    // Insights Data
+    pub spending_data: Vec<crate::models::CategorySpending>,
+    pub trend_data: Vec<crate::models::TrendData>,
+    pub budget_comparisons: Vec<crate::models::BudgetComparison>,
+    pub selected_month: String, // "YYYY-MM" format
 }
 
 impl App {
     pub fn new(db: Database) -> Self {
+        // Initialize selected_month to current month (YYYY-MM format)
+        let now = Local::now();
+        let selected_month = format!("{:04}-{:02}", now.year(), now.month());
+
         Self {
             db,
             should_quit: false,
             current_tab: CurrentTab::Home,
             manager_sub_tab: ManagerSubTab::Accounts,
+            insights_sub_tab: InsightsSubTab::Spending,
             input_mode: InputMode::Normal,
             active_modal: ActiveModal::None,
             input_buffer: String::new(),
@@ -61,6 +80,10 @@ impl App {
             people: Vec::new(),
             budgets: Vec::new(),
             recent_records: Vec::new(),
+            spending_data: Vec::new(),
+            trend_data: Vec::new(),
+            budget_comparisons: Vec::new(),
+            selected_month,
         }
     }
 
@@ -223,5 +246,45 @@ impl App {
 
     pub fn quit(&mut self) {
         self.should_quit = true;
+    }
+
+    pub fn next_insights_sub_tab(&mut self) {
+        self.insights_sub_tab = match self.insights_sub_tab {
+            InsightsSubTab::Spending => InsightsSubTab::Trends,
+            InsightsSubTab::Trends => InsightsSubTab::Budgets,
+            InsightsSubTab::Budgets => InsightsSubTab::Spending,
+        };
+    }
+
+    /// Refresh spending data for the selected month
+    pub fn refresh_spending_data(&mut self, month: &str) {
+        // Parse month string (YYYY-MM) to get date range
+        let (start_date, end_date) = Self::date_range_for_month(month);
+
+        // Fetch from database
+        if let Ok(spending) = self.db.get_spending_by_category(&start_date, &end_date) {
+            self.spending_data = spending;
+            self.selected_month = month.to_string();
+        }
+    }
+
+    /// Calculate date range for a given month (YYYY-MM)
+    fn date_range_for_month(month: &str) -> (String, String) {
+        // Parse "YYYY-MM"
+        let parts: Vec<&str> = month.split('-').collect();
+        if parts.len() != 2 {
+            return (month.to_string(), month.to_string());
+        }
+
+        let year = parts[0];
+        let month_num = parts[1];
+
+        // Start date: YYYY-MM-01
+        let start_date = format!("{}-{}-01", year, month_num);
+
+        // End date: Last day of month (simplified: use 31 and rely on SQL to handle)
+        let end_date = format!("{}-{}-31", year, month_num);
+
+        (start_date, end_date)
     }
 }

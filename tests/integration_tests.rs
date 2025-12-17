@@ -1,4 +1,5 @@
 use bagels_rs::db::Database;
+use bagels_rs::models::{Account, BudgetComparison, Category, CategorySpending, Person, TrendData};
 use tempfile::TempDir;
 
 /// Test: Database initializes with all tables
@@ -255,11 +256,11 @@ fn test_spending_by_category() {
     assert_eq!(spending.len(), 2);
 
     // Food should be first (highest spending)
-    assert_eq!(spending[0].0, "Food");
-    assert_eq!(spending[0].1, 2500);
+    assert_eq!(spending[0].category_name, Some("Food".to_string()));
+    assert_eq!(spending[0].total_amount, 2500);
 
-    assert_eq!(spending[1].0, "Transport");
-    assert_eq!(spending[1].1, 1000);
+    assert_eq!(spending[1].category_name, Some("Transport".to_string()));
+    assert_eq!(spending[1].total_amount, 1000);
 }
 
 /// Test: Can create and retrieve record templates
@@ -441,4 +442,336 @@ fn test_get_records_by_amount_range() {
     let results = db.get_records_by_amount_range(2000, 7000, 10).unwrap();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].1[0].amount, 5000);
+}
+
+/// Test: Get spending aggregated by category
+#[test]
+fn test_get_spending_by_category_aggregation() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Setup: Create categories and account
+    let food_cat = db.create_category("Food", None).unwrap();
+    let transport_cat = db.create_category("Transport", None).unwrap();
+    let account = db.create_account("Checking", "checking").unwrap();
+
+    // Create transaction 1: Grocery: $25.00
+    let split1 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(food_cat),
+        account_id: Some(account),
+        amount: 2500,
+        memo: Some("Grocery store".to_string()),
+        transfer_related_record_id: None,
+    };
+    db.create_transaction("2025-12-01", None, Some("Grocery store"), vec![split1])
+        .unwrap();
+
+    // Create transaction 2: Restaurant: $45.00
+    let split2 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(food_cat),
+        account_id: Some(account),
+        amount: 4500,
+        memo: Some("Restaurant".to_string()),
+        transfer_related_record_id: None,
+    };
+    db.create_transaction("2025-12-02", None, Some("Restaurant"), vec![split2])
+        .unwrap();
+
+    // Create transaction 3: Gas: $30.00
+    let split3 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(transport_cat),
+        account_id: Some(account),
+        amount: 3000,
+        memo: Some("Gas station".to_string()),
+        transfer_related_record_id: None,
+    };
+    db.create_transaction("2025-12-03", None, Some("Gas station"), vec![split3])
+        .unwrap();
+
+    // Get spending by category
+    let spending = db
+        .get_spending_by_category("2025-12-01", "2025-12-31")
+        .unwrap();
+
+    // Should have 2 categories with aggregated amounts
+    assert_eq!(spending.len(), 2);
+
+    // Find Food category in results
+    let food_spending = spending
+        .iter()
+        .find(|s| s.category_name == Some("Food".to_string()))
+        .unwrap();
+    assert_eq!(food_spending.total_amount, 7000); // $25 + $45
+
+    // Find Transport category in results
+    let transport_spending = spending
+        .iter()
+        .find(|s| s.category_name == Some("Transport".to_string()))
+        .unwrap();
+    assert_eq!(transport_spending.total_amount, 3000); // $30
+}
+
+/// Test: Get monthly trend analysis
+#[test]
+fn test_get_monthly_trends() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Setup
+    let cat = db.create_category("Expenses", None).unwrap();
+    let account = db.create_account("Checking", "checking").unwrap();
+
+    // December 2024: Two transactions totaling $35
+    let split1 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat),
+        account_id: Some(account),
+        amount: 2000,
+        memo: Some("Dec transaction 1".to_string()),
+        transfer_related_record_id: None,
+    };
+    db.create_transaction("2024-12-15", None, None, vec![split1])
+        .unwrap();
+
+    let split2 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat),
+        account_id: Some(account),
+        amount: 1500,
+        memo: Some("Dec transaction 2".to_string()),
+        transfer_related_record_id: None,
+    };
+    db.create_transaction("2024-12-28", None, None, vec![split2])
+        .unwrap();
+
+    // January 2025: One transaction of $50
+    let split3 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat),
+        account_id: Some(account),
+        amount: 5000,
+        memo: Some("Jan transaction".to_string()),
+        transfer_related_record_id: None,
+    };
+    db.create_transaction("2025-01-10", None, None, vec![split3])
+        .unwrap();
+
+    // Get monthly trends
+    let trends = db.get_monthly_trends().unwrap();
+
+    // Should have 2 months of data
+    assert_eq!(trends.len(), 2);
+
+    // Find December data (month string "2024-12")
+    let dec_trend = trends.iter().find(|t| t.period == "2024-12").unwrap();
+    assert_eq!(dec_trend.total_spending, 3500); // $20 + $15
+    assert_eq!(dec_trend.transaction_count, 2);
+
+    // Find January data (month string "2025-01")
+    let jan_trend = trends.iter().find(|t| t.period == "2025-01").unwrap();
+    assert_eq!(jan_trend.total_spending, 5000); // $50
+    assert_eq!(jan_trend.transaction_count, 1);
+}
+
+/// Test: Get budget vs actual comparison
+#[test]
+fn test_get_budget_comparison() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Setup
+    let food_cat = db.create_category("Food", None).unwrap();
+    let transport_cat = db.create_category("Transport", None).unwrap();
+    let account = db.create_account("Checking", "checking").unwrap();
+
+    // Create budgets
+    let food_budget = db
+        .create_budget("Food Budget", Some(food_cat), 15000, "monthly") // $150
+        .unwrap();
+    let transport_budget = db
+        .create_budget("Transport Budget", Some(transport_cat), 20000, "monthly") // $200
+        .unwrap();
+
+    // Create spending: Food $80 (under budget), Transport $250 (over budget)
+    let split1 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(food_cat),
+        account_id: Some(account),
+        amount: 8000,
+        memo: Some("Food expense".to_string()),
+        transfer_related_record_id: None,
+    };
+    db.create_transaction("2025-12-15", None, None, vec![split1])
+        .unwrap();
+
+    let split2 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(transport_cat),
+        account_id: Some(account),
+        amount: 25000,
+        memo: Some("Transport expense".to_string()),
+        transfer_related_record_id: None,
+    };
+    db.create_transaction("2025-12-20", None, None, vec![split2])
+        .unwrap();
+
+    // Get budget comparisons
+    let comparisons = db
+        .get_budget_comparisons("2025-12-01", "2025-12-31")
+        .unwrap();
+
+    // Should have 2 budgets
+    assert_eq!(comparisons.len(), 2);
+
+    // Find Food budget comparison
+    let food_comp = comparisons
+        .iter()
+        .find(|c| c.budget_id == food_budget)
+        .unwrap();
+    assert_eq!(food_comp.budget_limit, 15000); // $150
+    assert_eq!(food_comp.actual_spending, 8000); // $80
+    assert_eq!(food_comp.period, "monthly");
+
+    // Find Transport budget comparison
+    let transport_comp = comparisons
+        .iter()
+        .find(|c| c.budget_id == transport_budget)
+        .unwrap();
+    assert_eq!(transport_comp.budget_limit, 20000); // $200
+    assert_eq!(transport_comp.actual_spending, 25000); // $250 (over budget)
+}
+
+/// Test: Search categories by name prefix
+#[test]
+fn test_search_categories() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create categories with varying names
+    db.create_category("Food & Dining", None).unwrap();
+    db.create_category("Food Delivery", None).unwrap();
+    db.create_category("Transportation", None).unwrap();
+    db.create_category("Travel & Lodging", None).unwrap();
+
+    // Search for "Food" - should return first two
+    let food_results = db.search_categories("Food", 10).unwrap();
+    assert_eq!(food_results.len(), 2);
+    assert!(food_results[0].name.contains("Food"));
+    assert!(food_results[1].name.contains("Food"));
+
+    // Search for "Travel" - should return one
+    let travel_results = db.search_categories("Travel", 10).unwrap();
+    assert_eq!(travel_results.len(), 1);
+    assert_eq!(travel_results[0].name, "Travel & Lodging");
+
+    // Search for "xyz" - should return empty
+    let empty_results = db.search_categories("xyz", 10).unwrap();
+    assert_eq!(empty_results.len(), 0);
+
+    // Search respects limit
+    db.create_category("Food Prep", None).unwrap();
+    let limited = db.search_categories("Food", 2).unwrap();
+    assert_eq!(limited.len(), 2);
+}
+
+/// Test: Search accounts by name prefix
+#[test]
+fn test_search_accounts() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create accounts with varying names
+    db.create_account("Checking Account", "checking").unwrap();
+    db.create_account("Savings Account", "savings").unwrap();
+    db.create_account("Credit Card Chase", "credit_card")
+        .unwrap();
+    db.create_account("Credit Card Amex", "credit_card")
+        .unwrap();
+
+    // Search for "Credit" - should return both credit cards
+    let credit_results = db.search_accounts("Credit", 10).unwrap();
+    assert_eq!(credit_results.len(), 2);
+    assert!(credit_results[0].name.contains("Credit"));
+    assert!(credit_results[1].name.contains("Credit"));
+
+    // Search for "Checking" - should return one
+    let checking_results = db.search_accounts("Checking", 10).unwrap();
+    assert_eq!(checking_results.len(), 1);
+    assert_eq!(checking_results[0].name, "Checking Account");
+
+    // Case insensitive search
+    let lower_results = db.search_accounts("savings", 10).unwrap();
+    assert_eq!(lower_results.len(), 1);
+    assert_eq!(lower_results[0].name, "Savings Account");
+
+    // Search for non-existent
+    let empty_results = db.search_accounts("xyz", 10).unwrap();
+    assert_eq!(empty_results.len(), 0);
+}
+
+/// Test: Search people by name
+#[test]
+fn test_search_people() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create people
+    db.create_person("Alice Smith").unwrap();
+    db.create_person("Alice Brown").unwrap();
+    db.create_person("Bob Johnson").unwrap();
+    db.create_person("Charlie Davis").unwrap();
+
+    // Search for "Alice" - should return both
+    let alice_results = db.search_people("Alice", 10).unwrap();
+    assert_eq!(alice_results.len(), 2);
+    assert!(alice_results[0].name.contains("Alice"));
+    assert!(alice_results[1].name.contains("Alice"));
+
+    // Search for "Smith" - should return one
+    let smith_results = db.search_people("Smith", 10).unwrap();
+    assert_eq!(smith_results.len(), 1);
+    assert_eq!(smith_results[0].name, "Alice Smith");
+
+    // Case insensitive
+    let bob_results = db.search_people("bob", 10).unwrap();
+    assert_eq!(bob_results.len(), 1);
+    assert_eq!(bob_results[0].name, "Bob Johnson");
+
+    // Partial match
+    let davis_results = db.search_people("Dav", 10).unwrap();
+    assert_eq!(davis_results.len(), 1);
+    assert_eq!(davis_results[0].name, "Charlie Davis");
+
+    // Empty search
+    let empty_results = db.search_people("xyz", 10).unwrap();
+    assert_eq!(empty_results.len(), 0);
 }

@@ -56,3 +56,30 @@ pub struct RecordTemplate {
     pub description: Option<String>,
     pub frequency: String, // "daily", "weekly", "monthly", "yearly"
 }
+
+/// Spending aggregated by category
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CategorySpending {
+    pub category_id: Option<i64>,
+    pub category_name: Option<String>,
+    pub total_amount: i64, // Cents (absolute value)
+}
+
+/// Spending trend data for time-based analysis
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TrendData {
+    pub period: String,      // Week/Month in ISO format (e.g., "2025-W01", "2025-12")
+    pub total_spending: i64, // Cents (absolute value)
+    pub transaction_count: i64,
+}
+
+/// Budget comparison data
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BudgetComparison {
+    pub budget_id: i64,
+    pub budget_name: String,
+    pub category_name: Option<String>,
+    pub budget_limit: i64,    // Cents
+    pub actual_spending: i64, // Cents (absolute value)
+    pub period: String,
+}
