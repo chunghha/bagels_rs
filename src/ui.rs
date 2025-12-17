@@ -706,19 +706,175 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
 }
 
 fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
-    let content = if app.budget_comparisons.is_empty() {
-        "No budget data available. Add budgets to see progress."
-    } else {
-        "Budget comparison view coming soon..."
-    };
+    if app.budget_comparisons.is_empty() {
+        let paragraph = Paragraph::new("No budget data available. Add budgets to see progress.")
+            .style(Style::default().fg(theme::MUTED_FOREGROUND))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("Budget Progress")
+                    .style(Style::default().fg(theme::BORDER)),
+            );
+        f.render_widget(paragraph, area);
+        return;
+    }
 
-    let paragraph = Paragraph::new(content)
-        .style(Style::default().fg(theme::FOREGROUND))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title("Budget Progress")
-                .style(Style::default().fg(theme::BORDER)),
-        );
-    f.render_widget(paragraph, area);
+    // Build budget lines with progress bars
+    let bar_width = (area.width as usize).saturating_sub(50);
+    let budget_lines: Vec<Line> = app
+        .budget_comparisons
+        .iter()
+        .map(|budget| {
+            // Calculate percentage
+            let percentage = if budget.budget_limit > 0 {
+                (budget.actual_spending as f64 / budget.budget_limit as f64) * 100.0
+            } else {
+                0.0
+            };
+
+            // Determine bar color and status
+            let (bar_color, status_symbol) = if budget.actual_spending > budget.budget_limit {
+                (theme::WARNING, "⚠️ OVER") // Over budget (red/orange)
+            } else if percentage > 80.0 {
+                (theme::INFO, "⚡ Caution") // Caution zone (cyan)
+            } else {
+                (theme::SUCCESS, "✓ Good") // Under control (green)
+            };
+
+            // Build progress bar
+            let bar_len = if budget.budget_limit > 0 {
+                ((budget.actual_spending as usize * bar_width) / budget.budget_limit as usize)
+                    .min(bar_width) // Cap at bar_width
+            } else {
+                0
+            };
+            let bar = "█".repeat(bar_len);
+            let empty = "░".repeat(bar_width.saturating_sub(bar_len));
+
+            // Budget name (with category if available)
+            let budget_label = if let Some(cat) = &budget.category_name {
+                if cat == "Uncategorized" {
+                    budget.budget_name.clone()
+                } else {
+                    format!("{} ({})", budget.budget_name, cat)
+                }
+            } else {
+                budget.budget_name.clone()
+            };
+
+            Line::from(vec![
+                // Budget name
+                Span::styled(
+                    format!("{:<20}", budget_label.chars().take(20).collect::<String>()),
+                    Style::default().fg(theme::INFO),
+                ),
+                // Progress bar
+                Span::styled(bar, Style::default().fg(bar_color)),
+                Span::styled(empty, Style::default().fg(theme::BORDER)),
+                // Status and percentage
+                Span::raw(" "),
+                Span::styled(
+                    format!("{:>6.1}%", percentage),
+                    Style::default().fg(bar_color),
+                ),
+                Span::raw(" "),
+                Span::styled(
+                    format!("{:>9}", status_symbol),
+                    Style::default().fg(bar_color),
+                ),
+                // Amount info
+                Span::styled(
+                    format!(
+                        " ${:>6.2}/${:>6.2}",
+                        budget.actual_spending as f64 / 100.0,
+                        budget.budget_limit as f64 / 100.0
+                    ),
+                    Style::default().fg(theme::FOREGROUND),
+                ),
+            ])
+        })
+        .collect();
+
+    // Add header
+    let header = vec![
+        Line::from(vec![
+            Span::styled(
+                "Budget",
+                Style::default()
+                    .fg(theme::INFO)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("              Progress"),
+            Span::raw("                    Status      Amount"),
+        ]),
+        Line::from(vec![Span::styled(
+            "─".repeat((area.width as usize).saturating_sub(1)),
+            Style::default().fg(theme::BORDER),
+        )]),
+    ];
+
+    let mut all_lines = header;
+    all_lines.extend(budget_lines);
+
+    // Calculate summary statistics
+    let total_budget: i64 = app.budget_comparisons.iter().map(|b| b.budget_limit).sum();
+    let total_spent: i64 = app
+        .budget_comparisons
+        .iter()
+        .map(|b| b.actual_spending)
+        .sum();
+    let over_budget_count = app
+        .budget_comparisons
+        .iter()
+        .filter(|b| b.actual_spending > b.budget_limit)
+        .count();
+
+    // Add footer
+    all_lines.push(Line::from(vec![Span::styled(
+        "─".repeat((area.width as usize).saturating_sub(1)),
+        Style::default().fg(theme::BORDER),
+    )]));
+
+    if over_budget_count > 0 {
+        all_lines.push(Line::from(vec![
+            Span::styled("⚠️  ", Style::default().fg(theme::WARNING)),
+            Span::styled(
+                format!("{} budget(s) over limit", over_budget_count),
+                Style::default().fg(theme::WARNING),
+            ),
+            Span::raw(" | "),
+            Span::styled("Total: ", Style::default().fg(theme::FOREGROUND)),
+            Span::styled(
+                format!(
+                    "${:.2}/${:.2}",
+                    total_spent as f64 / 100.0,
+                    total_budget as f64 / 100.0
+                ),
+                Style::default().fg(theme::WARNING),
+            ),
+        ]));
+    } else {
+        all_lines.push(Line::from(vec![
+            Span::styled("✓ ", Style::default().fg(theme::SUCCESS)),
+            Span::styled("All budgets on track", Style::default().fg(theme::SUCCESS)),
+            Span::raw(" | "),
+            Span::styled("Total: ", Style::default().fg(theme::FOREGROUND)),
+            Span::styled(
+                format!(
+                    "${:.2}/${:.2}",
+                    total_spent as f64 / 100.0,
+                    total_budget as f64 / 100.0
+                ),
+                Style::default().fg(theme::SUCCESS),
+            ),
+        ]));
+    }
+
+    let chart = Paragraph::new(all_lines).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title("Budget Progress - Use 'r' to refresh")
+            .style(Style::default().fg(theme::BORDER)),
+    );
+    f.render_widget(chart, area);
 }

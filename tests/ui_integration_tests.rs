@@ -342,3 +342,139 @@ fn test_trend_data_statistics() {
     assert_eq!(nov_amount, 2000, "November should be $20");
     assert_eq!(oct_amount, 1000, "October should be $10");
 }
+
+/// Test: App can refresh budget comparison data
+#[test]
+fn test_app_refresh_budget_data() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create test data
+    let account_id = db.create_account("Checking", "checking").unwrap();
+    let cat1_id = db.create_category("Food", None).unwrap();
+    let person_id = db.create_person("Store").unwrap();
+
+    // Create budget for Food category: $100/month
+    let budget_id = db
+        .create_budget("Food Budget", Some(cat1_id), 10000, "monthly")
+        .unwrap();
+
+    // Create spending: $50 in December
+    let split = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat1_id),
+        account_id: Some(account_id),
+        amount: 5000, // $50.00
+        memo: Some("Groceries".to_string()),
+        transfer_related_record_id: None,
+    };
+    let _ = db.create_transaction("2025-12-15", Some(person_id), None, vec![split]);
+
+    let mut app = App::new(db);
+
+    // Initially empty
+    assert_eq!(app.budget_comparisons.len(), 0);
+
+    // Refresh budget data for December
+    app.refresh_budget_data("2025-12");
+
+    // Should have budget comparison data
+    assert_eq!(app.budget_comparisons.len(), 1);
+
+    let comparison = &app.budget_comparisons[0];
+    assert_eq!(comparison.budget_id, budget_id);
+    assert_eq!(comparison.budget_name, "Food Budget");
+    assert_eq!(comparison.budget_limit, 10000); // $100.00
+    assert_eq!(comparison.actual_spending, 5000); // $50.00
+}
+
+/// Test: Budget comparison calculates percentage correctly
+#[test]
+fn test_budget_comparison_percentage() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let account_id = db.create_account("Checking", "checking").unwrap();
+    let cat1_id = db.create_category("Food", None).unwrap();
+    let person_id = db.create_person("Store").unwrap();
+
+    // Create budget: $100/month
+    let _budget_id = db
+        .create_budget("Food Budget", Some(cat1_id), 10000, "monthly")
+        .unwrap();
+
+    // Create spending: $75 in December (75% of budget)
+    let split = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat1_id),
+        account_id: Some(account_id),
+        amount: 7500, // $75.00
+        memo: None,
+        transfer_related_record_id: None,
+    };
+    let _ = db.create_transaction("2025-12-15", Some(person_id), None, vec![split]);
+
+    let mut app = App::new(db);
+    app.refresh_budget_data("2025-12");
+
+    assert_eq!(app.budget_comparisons.len(), 1);
+
+    let comparison = &app.budget_comparisons[0];
+    // Verify calculation: actual_spending / budget_limit = 7500 / 10000 = 75%
+    let percentage = (comparison.actual_spending as f64 / comparison.budget_limit as f64) * 100.0;
+    assert!(percentage > 74.0 && percentage < 76.0, "Should be ~75%");
+
+    // Verify still under budget
+    assert!(comparison.actual_spending < comparison.budget_limit);
+}
+
+/// Test: Budget comparison detects overspending
+#[test]
+fn test_budget_comparison_overspending() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let account_id = db.create_account("Checking", "checking").unwrap();
+    let cat1_id = db.create_category("Food", None).unwrap();
+    let person_id = db.create_person("Store").unwrap();
+
+    // Create budget: $100/month
+    let _budget_id = db
+        .create_budget("Food Budget", Some(cat1_id), 10000, "monthly")
+        .unwrap();
+
+    // Create spending: $120 in December (120% of budget - over!)
+    let split = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat1_id),
+        account_id: Some(account_id),
+        amount: 12000, // $120.00
+        memo: None,
+        transfer_related_record_id: None,
+    };
+    let _ = db.create_transaction("2025-12-15", Some(person_id), None, vec![split]);
+
+    let mut app = App::new(db);
+    app.refresh_budget_data("2025-12");
+
+    assert_eq!(app.budget_comparisons.len(), 1);
+
+    let comparison = &app.budget_comparisons[0];
+    // Verify overspending detected
+    assert!(comparison.actual_spending > comparison.budget_limit);
+
+    let percentage = (comparison.actual_spending as f64 / comparison.budget_limit as f64) * 100.0;
+    assert!(percentage > 119.0 && percentage < 121.0, "Should be ~120%");
+}

@@ -276,6 +276,17 @@ impl App {
         }
     }
 
+    /// Refresh budget comparison data for a given month
+    pub fn refresh_budget_data(&mut self, month: &str) {
+        // Parse month string (YYYY-MM) to get date range
+        let (start_date, end_date) = Self::date_range_for_month(month);
+
+        // Fetch from database
+        if let Ok(comparisons) = self.db.get_budget_comparisons(&start_date, &end_date) {
+            self.budget_comparisons = comparisons;
+        }
+    }
+
     /// Calculate date range for a given month (YYYY-MM)
     fn date_range_for_month(month: &str) -> (String, String) {
         // Parse "YYYY-MM"
