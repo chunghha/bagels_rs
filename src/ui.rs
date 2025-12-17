@@ -4,7 +4,7 @@ use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Cell, Clear, Paragraph, Row, Table, Tabs},
+    widgets::{Block, Borders, Cell, Clear, Padding, Paragraph, Row, Table, Tabs},
 };
 use std::collections::HashMap;
 
@@ -74,6 +74,7 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
     let block = Block::default()
         .title(title)
         .borders(Borders::ALL)
+        .padding(Padding::horizontal(1))
         .style(Style::default().bg(app.theme.background()).fg(border_color));
 
     let mut lines = vec![];
@@ -159,6 +160,7 @@ fn render_add_record_modal(f: &mut Frame, app: &App) {
     let block = Block::default()
         .title("Add Record")
         .borders(Borders::ALL)
+        .padding(Padding::horizontal(1))
         .style(Style::default().bg(app.theme.background()).fg(border_color));
 
     let mut lines = vec![];
@@ -238,6 +240,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
+                .padding(Padding::horizontal(1))
                 .title("Bagels")
                 .style(Style::default().fg(app.theme.accent())),
         )
@@ -268,6 +271,7 @@ fn render_home_welcome(f: &mut Frame, app: &App, area: Rect) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
+                .padding(Padding::horizontal(1))
                 .title("Dashboard")
                 .style(Style::default().fg(app.theme.foreground())),
         )
@@ -337,6 +341,7 @@ fn render_summary_block(
         .block(
             Block::default()
                 .borders(Borders::ALL)
+                .padding(Padding::horizontal(1))
                 .title("Financial Summary (This Month)")
                 .style(Style::default().fg(app.theme.foreground())),
         )
@@ -397,6 +402,7 @@ fn render_top_categories_widget(
         .block(
             Block::default()
                 .borders(Borders::ALL)
+                .padding(Padding::horizontal(1))
                 .title("Top 5 Spending Categories")
                 .style(Style::default().fg(app.theme.foreground())),
         )
@@ -451,6 +457,7 @@ fn render_recent_transactions_widget(
     .block(
         Block::default()
             .borders(Borders::ALL)
+            .padding(Padding::horizontal(1))
             .title("Recent Transactions")
             .style(Style::default().fg(app.theme.foreground())),
     );
@@ -520,6 +527,7 @@ fn render_budget_alerts_widget(
         .block(
             Block::default()
                 .borders(Borders::ALL)
+                .padding(Padding::horizontal(1))
                 .title("Budget Alerts")
                 .style(Style::default().fg(app.theme.foreground())),
         )
@@ -544,6 +552,7 @@ fn render_manager(f: &mut Frame, app: &App, area: Rect) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
+                .padding(Padding::horizontal(1))
                 .title("Manager")
                 .style(Style::default().fg(app.theme.foreground())),
         )
@@ -603,6 +612,7 @@ fn render_accounts_list(f: &mut Frame, app: &App, area: Rect) {
     .block(
         Block::default()
             .borders(Borders::ALL)
+            .padding(Padding::horizontal(1))
             .title("Accounts")
             .style(Style::default().fg(app.theme.foreground())),
     );
@@ -641,6 +651,7 @@ fn render_categories_list(f: &mut Frame, app: &App, area: Rect) {
     .block(
         Block::default()
             .borders(Borders::ALL)
+            .padding(Padding::horizontal(1))
             .title("Categories")
             .style(Style::default().fg(app.theme.foreground())),
     );
@@ -671,6 +682,7 @@ fn render_people_list(f: &mut Frame, app: &App, area: Rect) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
+                .padding(Padding::horizontal(1))
                 .title("People")
                 .style(Style::default().fg(app.theme.foreground())),
         );
@@ -714,6 +726,7 @@ fn render_budgets_list(f: &mut Frame, app: &App, area: Rect) {
     .block(
         Block::default()
             .borders(Borders::ALL)
+            .padding(Padding::horizontal(1))
             .title("Budgets")
             .style(Style::default().fg(app.theme.foreground())),
     );
@@ -727,13 +740,27 @@ fn render_footer(f: &mut Frame, app: &App, area: Rect) {
         CurrentTab::Manager => "Tab: Switch View | Shift+Tab: Sub-Tab | a: Add | q: Quit",
         CurrentTab::Insights => "Tab: Switch View | q: Quit",
     };
-    let p = Paragraph::new(hints)
-        .style(Style::default().fg(app.theme.muted_foreground()))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .style(Style::default().fg(app.theme.foreground())),
-        );
+    let p = Paragraph::new(Line::from(vec![
+        Span::raw(hints),
+        Span::raw(
+            " ".repeat(
+                area.width
+                    .saturating_sub(hints.len() as u16 + app.theme.name.len() as u16 + 4)
+                    as usize,
+            ),
+        ),
+        Span::styled(
+            format!("Theme: {}", app.theme.name),
+            Style::default().fg(app.theme.accent()),
+        ),
+    ]))
+    .style(Style::default().fg(app.theme.muted_foreground()))
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .padding(Padding::horizontal(1))
+            .style(Style::default().fg(app.theme.foreground())),
+    );
     f.render_widget(p, area);
 }
 
@@ -754,6 +781,7 @@ fn render_insights(f: &mut Frame, app: &App, area: Rect) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
+                .padding(Padding::horizontal(1))
                 .title("Insights")
                 .style(Style::default().fg(app.theme.border())),
         )
@@ -867,6 +895,7 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
     let chart = chart_text.block(
         Block::default()
             .borders(Borders::ALL)
+            .padding(Padding::horizontal(1))
             .title(format!("Spending - {}", app.selected_month))
             .style(Style::default().fg(app.theme.foreground())),
     );
@@ -880,6 +909,7 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
+                    .padding(Padding::horizontal(1))
                     .title("Monthly Trends")
                     .style(Style::default().fg(app.theme.border())),
             );
@@ -999,6 +1029,7 @@ fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
     let chart = Paragraph::new(all_lines).block(
         Block::default()
             .borders(Borders::ALL)
+            .padding(Padding::horizontal(1))
             .title("Monthly Trends - Use 'r' to refresh")
             .style(Style::default().fg(app.theme.foreground())),
     );
@@ -1012,6 +1043,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
+                    .padding(Padding::horizontal(1))
                     .title("Budget Progress")
                     .style(Style::default().fg(app.theme.border())),
             );
@@ -1170,6 +1202,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
     let chart = Paragraph::new(all_lines).block(
         Block::default()
             .borders(Borders::ALL)
+            .padding(Padding::horizontal(1))
             .title("Budget Progress - Use 'r' to refresh")
             .style(Style::default().fg(app.theme.foreground())),
     );
@@ -1256,6 +1289,7 @@ fn render_import_preview_modal(f: &mut Frame, app: &App) {
     let block = Block::default()
         .title("Import Preview")
         .borders(Borders::ALL)
+        .padding(Padding::horizontal(1))
         .style(
             Style::default()
                 .bg(app.theme.background())
@@ -1350,6 +1384,7 @@ fn render_import_progress_modal(f: &mut Frame, app: &App) {
     let block = Block::default()
         .title("Importing...")
         .borders(Borders::ALL)
+        .padding(Padding::horizontal(1))
         .style(
             Style::default()
                 .bg(app.theme.background())
@@ -1404,6 +1439,7 @@ fn render_import_result_modal(f: &mut Frame, app: &App) {
     let block = Block::default()
         .title("Import Results")
         .borders(Borders::ALL)
+        .padding(Padding::horizontal(1))
         .style(Style::default().bg(app.theme.background()).fg(border_color));
 
     let mut lines = vec![];
