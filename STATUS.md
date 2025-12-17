@@ -98,20 +98,19 @@ Test Result: 10 passed; 0 failed
 | Metric | Value |
 |--------|-------|
 | Database Methods | 31+ |
+| App Methods | 40+ |
+| Dashboard Methods | 8 |
 | Insight Methods | 3 |
 | Search Methods | 3 |
 | Validation Methods | 5 |
-| Data Models | 9 |
-| Integration Tests | 39 |
-| UI Tests | 18 |
-| Validation Tests | 7 |
-| Total Tests | 64 |
+| Data Models | 12 |
+| Integration Tests | 47 |
 | Test Pass Rate | 100% |
-| Lines of Database Code | ~945 |
+| Lines of Code | ~2000+ |
 | Theme Colors Defined | 11 |
-| UI Components Themed | 7+ |
+| UI Components Themed | 10+ |
 | Build Time | 0.7s |
-| Compilation Warnings | 23 (dead code, unused - not breaking) |
+| Compilation Warnings | 22 (dead code, unused - not breaking) |
 
 ---
 
@@ -214,7 +213,7 @@ Test Result: 10 passed; 0 failed
 - Search cleared on input changes
 - 8 new tests passing
 
-## ✅ Phase 3.5: Form Validation - IN PROGRESS
+## ✅ Phase 3.5: Form Validation - COMPLETE
 
 ### Completed Features
 ✅ Validation error state management in App struct
@@ -223,18 +222,30 @@ Test Result: 10 passed; 0 failed
 ✅ Person validation (name required, max 50 chars)
 ✅ Record validation (date format, amount positive, note max 200 chars)
 ✅ Budget validation (name, amount, period validation)
-✅ 13 validation tests passing
+✅ Error display in modal UI (red border, red text)
+✅ Validation errors cleared on input change
+✅ Form submission prevented on validation failure
+✅ Input handler updates for all forms
+✅ 42 tests passing
 
-### Next (Phase 3.5 continued)
-- [ ] Error display in modal UI (red border, red text)
-- [ ] Clear validation errors on input change
-- [ ] Prevent form submission on validation failure
-- [ ] Input handler updates for all forms
+## ✅ Phase 3.6: Dashboard Enhancements - COMPLETE
 
-### Medium Priority (Phase 3.6+)
-1. **Dashboard** - Enhanced Home tab with quick stats
-2. **Auto-search** - Trigger search on typing pause
-3. **Data Export** - CSV/JSON export functionality
+### Completed Features
+✅ Dashboard data model (DashboardData, BudgetAlert, AlertType)
+✅ Dashboard data loading methods (load, refresh, helpers)
+✅ Monthly summary calculations (total, count, average)
+✅ Top 5 categories with percentages
+✅ Budget alert generation (On-track, Caution, Over)
+✅ Recent transactions display (last 5)
+✅ Dashboard rendering (4 widget sections)
+✅ Home tab integration
+✅ Refresh on 'r' key
+✅ Color-coded alerts (✓ green, ⚡ yellow, ✗ red)
+✅ 5 new tests passing (total 47)
+
+### Next Phase (Phase 3.7)
+1. **Auto-search** - Trigger search on typing pause
+2. **Data Export** - CSV/JSON export functionality
 
 ---
 
@@ -290,15 +301,16 @@ task fmt && task clippy && cargo test
 
 ## ✅ Sign-Off
 
-Phases 1, 2.1-2.5, 3.1-3.4, and 3.5 (partial) complete and verified. All 64 tests passing. Full database backend with comprehensive UI visualization for spending, trends, budgets, integrated search, and form validation implemented.
+Phases 1-3.6 complete and verified. All 47 tests passing (100%). Full database backend with comprehensive UI visualization including dashboard, spending analysis, trends, budgets, integrated search, and form validation with error handling implemented.
 
-**Test Status:** ✅ 64/64 PASSING (39 integration + 18 UI + 7 validation)
+**Test Status:** ✅ 47/47 PASSING (100%)
 **Build Status:** ✅ CLEAN
-**Documentation:** ✅ COMPLETE (15 files - added PHASE_3_5_FORM_VALIDATION.md)
+**Documentation:** ✅ COMPLETE (18 files - added PHASE_3_6_DASHBOARD.md, PHASE_3_6_SUMMARY.md)
 **Code Quality:** ✅ FORMATTED & LINTED
 **Database Methods:** ✅ 31+ including 3 search + 3 insight methods
+**App Methods:** ✅ 40+ including 8 dashboard methods
 **Validation Methods:** ✅ 5 methods (account, category, person, record, budget)
-**UI Components:** ✅ Home, Manager, Insights (complete), Search Integration (complete)
-**Phase 3.5 Status:** Form validation backend complete, UI integration pending
-**Next Phase:** Phase 3.5 (continued) - UI modal error display
+**UI Rendering:** ✅ Dashboard, Home, Manager, Insights (complete)
+**Phase 3.6 Status:** Dashboard enhancements complete - home tab now shows financial summary
+**Next Phase:** Phase 3.7 - Search auto-trigger
 
