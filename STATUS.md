@@ -350,29 +350,33 @@ task fmt && task clippy && cargo test
 ✅ All modals theme-consistent (Ghost in the Shell colors)
 ✅ 20 new rendering tests (151/151 total passing)
 
-### Remaining (Part 3): Event Integration
-- Keyboard shortcuts in main event loop ('i' to open import)
-- File path input handling (Enter to submit)
-- Modal navigation (Enter for next step, Esc to cancel)
-- Tab key for toggling skip_duplicates option
-- Import execution trigger and progress updates
+### Completed (Part 3): Event Integration ✅
+✅ load_import_preview() method (file loading and parsing)
+✅ execute_import() method (import execution with duplicate filtering)
+✅ 'i' key handler (open import modal from Manager tab)
+✅ Enter key context-aware handling (different per modal step)
+✅ Esc key handler (cancel import and close modal)
+✅ Tab key handler (toggle skip_duplicates in Preview step)
+✅ Input buffer management (file path input, clearing after selection)
+✅ 16 new event integration tests (167/167 total passing)
 
 ## ✅ Sign-Off
 
-Phases 1-3.9 complete and verified. Phase 3.10 Parts 1 & 2 (state management & UI rendering) complete.
+Phases 1-3.10 complete and verified. All import functionality delivered.
 
-**Test Status:** ✅ 151/151 PASSING (100%)
+**Test Status:** ✅ 167/167 PASSING (100%)
 **Build Status:** ✅ CLEAN
-**Documentation:** ✅ COMPLETE (27+ files including PHASE_3_10 documentation)
+**Documentation:** ✅ COMPLETE (30+ files including PHASE_3_10 documentation)
 **Code Quality:** ✅ FORMATTED & LINTED
 **Database Methods:** ✅ 31+ including 3 search + 3 insight methods
-**App Methods:** ✅ 65+ including 8 dashboard + 3 auto-search + 5 export + 10 import UI methods
+**App Methods:** ✅ 67+ including 8 dashboard + 3 auto-search + 5 export + 12 import methods
 **Validation Methods:** ✅ 5 methods (account, category, person, record, budget)
 **Export Methods:** ✅ CSV, JSON, file operations, record flattening
 **Import Methods (Backend):** ✅ 11 methods (CSV/JSON parsing, validation, duplicate detection, bulk import)
-**Import Methods (UI):** ✅ 10 methods (modal control, file handling, preview, results)
+**Import Methods (UI & Events):** ✅ 12 methods (modal control, file handling, preview, execution, results)
 **UI Rendering:** ✅ Dashboard, Home, Manager, Insights + Import modals (complete)
-**Import UI Tests:** ✅ 38 tests (18 state mgmt + 20 rendering)
-**Phase 3.10 Status:** Parts 1 & 2 complete (state management + UI rendering)
-**Next Phase:** Phase 3.10 Part 3 - Event integration & keyboard shortcuts
+**Import UI Tests:** ✅ 54 tests (18 state mgmt + 20 rendering + 16 events)
+**Keyboard Shortcuts:** ✅ 'i' (open), Enter (context-aware), Esc (cancel), Tab (toggle)
+**Phase 3.10 Status:** ✅ COMPLETE (all 3 parts: state mgmt + UI rendering + event integration)
+**Overall Status:** ✅ COMPLETE - Bagels Rust import feature fully functional
 
