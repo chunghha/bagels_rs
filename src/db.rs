@@ -691,4 +691,102 @@ impl Database {
             .execute("DELETE FROM record_templates WHERE id = ?1", [id])?;
         Ok(())
     }
+
+    /// Get records filtered by note/description (substring match)
+    pub fn get_records_by_note(
+        &self,
+        note_fragment: &str,
+        limit: usize,
+    ) -> Result<Vec<(crate::models::Record, Vec<crate::models::Split>)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, date, payee_id, note FROM records 
+             WHERE note LIKE ?1 
+             ORDER BY date DESC 
+             LIMIT ?2",
+        )?;
+
+        let search_pattern = format!("%{}%", note_fragment);
+        let record_iter = stmt.query_map(params![search_pattern, limit as i64], |row| {
+            Ok(crate::models::Record {
+                id: Some(row.get(0)?),
+                date: row.get(1)?,
+                payee_id: row.get(2)?,
+                note: row.get(3)?,
+            })
+        })?;
+
+        let mut results = Vec::new();
+        for record_result in record_iter {
+            let record = record_result?;
+            if let Some(record_id) = record.id {
+                let splits = self.get_splits_for_record(record_id)?;
+                results.push((record, splits));
+            }
+        }
+
+        Ok(results)
+    }
+
+    /// Get records within amount range
+    pub fn get_records_by_amount_range(
+        &self,
+        min_cents: i64,
+        max_cents: i64,
+        limit: usize,
+    ) -> Result<Vec<(crate::models::Record, Vec<crate::models::Split>)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT r.id, r.date, r.payee_id, r.note
+             FROM records r
+             JOIN splits s ON r.id = s.record_id
+             WHERE ABS(s.amount) >= ?1 AND ABS(s.amount) <= ?2
+             ORDER BY r.date DESC
+             LIMIT ?3",
+        )?;
+
+        let record_iter = stmt.query_map(params![min_cents, max_cents, limit as i64], |row| {
+            Ok(crate::models::Record {
+                id: Some(row.get(0)?),
+                date: row.get(1)?,
+                payee_id: row.get(2)?,
+                note: row.get(3)?,
+            })
+        })?;
+
+        let mut results = Vec::new();
+        for record_result in record_iter {
+            let record = record_result?;
+            if let Some(record_id) = record.id {
+                let splits = self.get_splits_for_record(record_id)?;
+                results.push((record, splits));
+            }
+        }
+
+        Ok(results)
+    }
+
+    /// Helper: Get all splits for a record
+    fn get_splits_for_record(&self, record_id: i64) -> Result<Vec<crate::models::Split>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id
+             FROM splits WHERE record_id = ?1",
+        )?;
+
+        let split_iter = stmt.query_map([record_id], |row| {
+            Ok(crate::models::Split {
+                id: Some(row.get(0)?),
+                record_id: row.get(1)?,
+                category_id: row.get(2)?,
+                account_id: row.get(3)?,
+                amount: row.get(4)?,
+                memo: row.get(5)?,
+                transfer_related_record_id: row.get(6)?,
+            })
+        })?;
+
+        let mut splits = Vec::new();
+        for split in split_iter {
+            splits.push(split?);
+        }
+        Ok(splits)
+    }
 }

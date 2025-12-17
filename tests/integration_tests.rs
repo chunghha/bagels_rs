@@ -346,3 +346,99 @@ fn test_delete_record_template() {
     let template = db.get_record_template(template_id).unwrap();
     assert!(template.is_none());
 }
+
+/// Test: Can filter records by description/note
+#[test]
+fn test_get_records_by_note() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let cat_id = db.create_category("Food", None).unwrap();
+    let acc_id = db.create_account("Cash", "checking").unwrap();
+
+    let split1 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat_id),
+        account_id: Some(acc_id),
+        amount: 1500,
+        memo: Some("Grocery shopping".to_string()),
+        transfer_related_record_id: None,
+    };
+
+    let split2 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat_id),
+        account_id: Some(acc_id),
+        amount: 2500,
+        memo: Some("Restaurant dinner".to_string()),
+        transfer_related_record_id: None,
+    };
+
+    db.create_transaction("2025-01-15", None, Some("Grocery"), vec![split1])
+        .unwrap();
+    db.create_transaction("2025-01-16", None, Some("Dinner"), vec![split2])
+        .unwrap();
+
+    let results = db.get_records_by_note("Grocery", 10).unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].0.note, Some("Grocery".to_string()));
+}
+
+/// Test: Can filter records by amount range
+#[test]
+fn test_get_records_by_amount_range() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let cat_id = db.create_category("Expenses", None).unwrap();
+    let acc_id = db.create_account("Card", "credit_card").unwrap();
+
+    let split1 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat_id),
+        account_id: Some(acc_id),
+        amount: 1000, // $10
+        memo: None,
+        transfer_related_record_id: None,
+    };
+
+    let split2 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat_id),
+        account_id: Some(acc_id),
+        amount: 5000, // $50
+        memo: None,
+        transfer_related_record_id: None,
+    };
+
+    let split3 = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat_id),
+        account_id: Some(acc_id),
+        amount: 10000, // $100
+        memo: None,
+        transfer_related_record_id: None,
+    };
+
+    db.create_transaction("2025-01-10", None, None, vec![split1])
+        .unwrap();
+    db.create_transaction("2025-01-15", None, None, vec![split2])
+        .unwrap();
+    db.create_transaction("2025-01-20", None, None, vec![split3])
+        .unwrap();
+
+    let results = db.get_records_by_amount_range(2000, 7000, 10).unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].1[0].amount, 5000);
+}
