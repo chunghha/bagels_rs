@@ -48,3 +48,11 @@ pub struct Budget {
     pub amount: i64,    // Budget limit in cents
     pub period: String, // "monthly", "weekly", "yearly"
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordTemplate {
+    pub id: Option<i64>,
+    pub name: String,
+    pub description: Option<String>,
+    pub frequency: String, // "daily", "weekly", "monthly", "yearly"
+}

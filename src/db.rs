@@ -1,4 +1,4 @@
-use rusqlite::{Connection, Result};
+use rusqlite::{Connection, OptionalExtension, Result, params};
 use std::path::Path;
 
 pub struct Database {
@@ -11,6 +11,11 @@ impl Database {
         // Enable foreign keys
         conn.execute("PRAGMA foreign_keys = ON;", [])?;
         Ok(Self { conn })
+    }
+
+    /// Get reference to underlying connection for transactions
+    pub fn conn(&self) -> &Connection {
+        &self.conn
     }
 
     pub fn init(&self) -> Result<()> {
@@ -83,6 +88,17 @@ impl Database {
                 amount INTEGER NOT NULL,
                 period TEXT NOT NULL,
                 FOREIGN KEY(category_id) REFERENCES categories(id)
+            )",
+            [],
+        )?;
+
+        // Record Templates
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS record_templates (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT,
+                frequency TEXT NOT NULL
             )",
             [],
         )?;
@@ -296,5 +312,383 @@ impl Database {
             budgets.push(budget?);
         }
         Ok(budgets)
+    }
+
+    // Additional Query Methods
+
+    /// Get a single account by ID
+    pub fn get_account(&self, id: i64) -> Result<Option<crate::models::Account>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, name, type, active FROM accounts WHERE id = ?1")?;
+        let account = stmt.query_row([id], |row| {
+            Ok(crate::models::Account {
+                id: Some(row.get(0)?),
+                name: row.get(1)?,
+                type_: row.get(2)?,
+                active: row.get(3)?,
+            })
+        });
+
+        match account {
+            Ok(a) => Ok(Some(a)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Get a single category by ID
+    pub fn get_category(&self, id: i64) -> Result<Option<crate::models::Category>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, name, parent_id FROM categories WHERE id = ?1")?;
+        let category = stmt.query_row([id], |row| {
+            Ok(crate::models::Category {
+                id: Some(row.get(0)?),
+                name: row.get(1)?,
+                parent_id: row.get(2)?,
+            })
+        });
+
+        match category {
+            Ok(c) => Ok(Some(c)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Get a single person by ID
+    pub fn get_person(&self, id: i64) -> Result<Option<crate::models::Person>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, name FROM people WHERE id = ?1")?;
+        let person = stmt.query_row([id], |row| {
+            Ok(crate::models::Person {
+                id: Some(row.get(0)?),
+                name: row.get(1)?,
+            })
+        });
+
+        match person {
+            Ok(p) => Ok(Some(p)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Get a single record by ID with all its splits
+    pub fn get_record(
+        &self,
+        id: i64,
+    ) -> Result<Option<(crate::models::Record, Vec<crate::models::Split>)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, date, payee_id, note FROM records WHERE id = ?1")?;
+
+        let record = stmt.query_row([id], |row| {
+            Ok(crate::models::Record {
+                id: Some(row.get(0)?),
+                date: row.get(1)?,
+                payee_id: row.get(2)?,
+                note: row.get(3)?,
+            })
+        });
+
+        match record {
+            Ok(record) => {
+                let record_id = record.id.unwrap();
+                let mut split_stmt = self.conn.prepare(
+                    "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id 
+                     FROM splits WHERE record_id = ?1",
+                )?;
+
+                let split_iter = split_stmt.query_map([record_id], |row| {
+                    Ok(crate::models::Split {
+                        id: Some(row.get(0)?),
+                        record_id: row.get(1)?,
+                        category_id: row.get(2)?,
+                        account_id: row.get(3)?,
+                        amount: row.get(4)?,
+                        memo: row.get(5)?,
+                        transfer_related_record_id: row.get(6)?,
+                    })
+                })?;
+
+                let mut splits = Vec::new();
+                for split in split_iter {
+                    splits.push(split?);
+                }
+
+                Ok(Some((record, splits)))
+            }
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Update an account
+    pub fn update_account(&self, id: i64, name: &str, active: bool) -> Result<()> {
+        self.conn.execute(
+            "UPDATE accounts SET name = ?1, active = ?2 WHERE id = ?3",
+            params![name, active, id],
+        )?;
+        Ok(())
+    }
+
+    /// Update a category
+    pub fn update_category(&self, id: i64, name: &str, parent_id: Option<i64>) -> Result<()> {
+        self.conn.execute(
+            "UPDATE categories SET name = ?1, parent_id = ?2 WHERE id = ?3",
+            params![name, parent_id, id],
+        )?;
+        Ok(())
+    }
+
+    /// Update a person
+    pub fn update_person(&self, id: i64, name: &str) -> Result<()> {
+        self.conn.execute(
+            "UPDATE people SET name = ?1 WHERE id = ?2",
+            params![name, id],
+        )?;
+        Ok(())
+    }
+
+    /// Delete an account
+    pub fn delete_account(&self, id: i64) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM accounts WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Delete a category (cascades to records/splits)
+    pub fn delete_category(&self, id: i64) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM categories WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Delete a person
+    pub fn delete_person(&self, id: i64) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM people WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Delete a record and its splits
+    pub fn delete_record(&self, id: i64) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM records WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Get records by date range
+    pub fn get_records_by_date(
+        &self,
+        start_date: &str,
+        end_date: &str,
+        limit: usize,
+    ) -> Result<Vec<(crate::models::Record, Vec<crate::models::Split>)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, date, payee_id, note FROM records 
+             WHERE date >= ?1 AND date <= ?2
+             ORDER BY date DESC, id DESC 
+             LIMIT ?3",
+        )?;
+
+        let record_iter = stmt.query_map(params![start_date, end_date, limit], |row| {
+            Ok(crate::models::Record {
+                id: Some(row.get(0)?),
+                date: row.get(1)?,
+                payee_id: row.get(2)?,
+                note: row.get(3)?,
+            })
+        })?;
+
+        let mut results = Vec::new();
+        for record_res in record_iter {
+            let record = record_res?;
+            let record_id = record.id.unwrap();
+
+            let mut split_stmt = self.conn.prepare(
+                "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id 
+                 FROM splits WHERE record_id = ?1",
+            )?;
+
+            let split_iter = split_stmt.query_map([record_id], |row| {
+                Ok(crate::models::Split {
+                    id: Some(row.get(0)?),
+                    record_id: row.get(1)?,
+                    category_id: row.get(2)?,
+                    account_id: row.get(3)?,
+                    amount: row.get(4)?,
+                    memo: row.get(5)?,
+                    transfer_related_record_id: row.get(6)?,
+                })
+            })?;
+
+            let mut splits = Vec::new();
+            for split in split_iter {
+                splits.push(split?);
+            }
+
+            results.push((record, splits));
+        }
+
+        Ok(results)
+    }
+
+    /// Get records by account
+    pub fn get_records_by_account(
+        &self,
+        account_id: i64,
+        limit: usize,
+    ) -> Result<Vec<(crate::models::Record, Vec<crate::models::Split>)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT r.id, r.date, r.payee_id, r.note 
+             FROM records r
+             JOIN splits s ON r.id = s.record_id
+             WHERE s.account_id = ?1
+             ORDER BY r.date DESC, r.id DESC 
+             LIMIT ?2",
+        )?;
+
+        let record_iter = stmt.query_map(params![account_id, limit], |row| {
+            Ok(crate::models::Record {
+                id: Some(row.get(0)?),
+                date: row.get(1)?,
+                payee_id: row.get(2)?,
+                note: row.get(3)?,
+            })
+        })?;
+
+        let mut results = Vec::new();
+        for record_res in record_iter {
+            let record = record_res?;
+            let record_id = record.id.unwrap();
+
+            let mut split_stmt = self.conn.prepare(
+                "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id 
+                 FROM splits WHERE record_id = ?1",
+            )?;
+
+            let split_iter = split_stmt.query_map([record_id], |row| {
+                Ok(crate::models::Split {
+                    id: Some(row.get(0)?),
+                    record_id: row.get(1)?,
+                    category_id: row.get(2)?,
+                    account_id: row.get(3)?,
+                    amount: row.get(4)?,
+                    memo: row.get(5)?,
+                    transfer_related_record_id: row.get(6)?,
+                })
+            })?;
+
+            let mut splits = Vec::new();
+            for split in split_iter {
+                splits.push(split?);
+            }
+
+            results.push((record, splits));
+        }
+
+        Ok(results)
+    }
+
+    /// Get total spending by category
+    pub fn get_spending_by_category(
+        &self,
+        start_date: &str,
+        end_date: &str,
+    ) -> Result<Vec<(String, i64)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT COALESCE(c.name, 'Uncategorized'), SUM(ABS(s.amount)) as total
+             FROM splits s
+             LEFT JOIN categories c ON s.category_id = c.id
+             LEFT JOIN records r ON s.record_id = r.id
+             WHERE r.date >= ?1 AND r.date <= ?2
+             GROUP BY s.category_id
+             ORDER BY total DESC",
+        )?;
+
+        let iter = stmt.query_map(params![start_date, end_date], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })?;
+
+        let mut results = Vec::new();
+        for item in iter {
+            results.push(item?);
+        }
+        Ok(results)
+    }
+
+    // Record Templates
+    pub fn create_record_template(
+        &self,
+        name: &str,
+        description: Option<&str>,
+        frequency: &str,
+    ) -> Result<i64> {
+        self.conn.execute(
+            "INSERT INTO record_templates (name, description, frequency) VALUES (?1, ?2, ?3)",
+            (name, description, frequency),
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn get_record_template(&self, id: i64) -> Result<Option<crate::models::RecordTemplate>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, description, frequency FROM record_templates WHERE id = ?1",
+        )?;
+        let template = stmt
+            .query_row([id], |row| {
+                Ok(crate::models::RecordTemplate {
+                    id: Some(row.get(0)?),
+                    name: row.get(1)?,
+                    description: row.get(2)?,
+                    frequency: row.get(3)?,
+                })
+            })
+            .optional()?;
+        Ok(template)
+    }
+
+    pub fn get_record_templates(&self) -> Result<Vec<crate::models::RecordTemplate>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, name, description, frequency FROM record_templates")?;
+        let template_iter = stmt.query_map([], |row| {
+            Ok(crate::models::RecordTemplate {
+                id: Some(row.get(0)?),
+                name: row.get(1)?,
+                description: row.get(2)?,
+                frequency: row.get(3)?,
+            })
+        })?;
+
+        let mut templates = Vec::new();
+        for template in template_iter {
+            templates.push(template?);
+        }
+        Ok(templates)
+    }
+
+    pub fn update_record_template(
+        &self,
+        id: i64,
+        name: &str,
+        description: Option<&str>,
+        frequency: &str,
+    ) -> Result<()> {
+        self.conn.execute(
+            "UPDATE record_templates SET name = ?1, description = ?2, frequency = ?3 WHERE id = ?4",
+            (name, description, frequency, id),
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_record_template(&self, id: i64) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM record_templates WHERE id = ?1", [id])?;
+        Ok(())
     }
 }

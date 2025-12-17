@@ -1,12 +1,15 @@
-use crate::app::{App, CurrentTab};
+use crate::app::{ActiveModal, App, CurrentTab, ManagerSubTab};
+use crate::theme;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Cell, Paragraph, Row, Table, Tabs},
+    widgets::{Block, Borders, Cell, Clear, Paragraph, Row, Table, Tabs},
 };
+use std::collections::HashMap;
 
+/// Top-level UI entry point. Renders the whole TUI given the frame and application state.
 pub fn ui(f: &mut Frame, app: &App) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -31,63 +34,71 @@ pub fn ui(f: &mut Frame, app: &App) {
 
     render_footer(f, app, chunks[2]);
 
-    // Modals
+    // Modals overlay (render on top)
     match app.active_modal {
-        crate::app::ActiveModal::AddRecord => render_add_record_modal(f, app),
-        crate::app::ActiveModal::AddAccount => render_add_entity_modal(
+        ActiveModal::AddRecord => render_add_record_modal(f, app),
+        ActiveModal::AddAccount => render_add_entity_modal(
             f,
             app,
             "Add Account",
             "Name;Type (e.g. checking, savings, credit)",
         ),
-        crate::app::ActiveModal::AddCategory => {
+        ActiveModal::AddCategory => {
             render_add_entity_modal(f, app, "Add Category", "Name;ParentID (optional)")
         }
-        crate::app::ActiveModal::AddPerson => render_add_entity_modal(f, app, "Add Person", "Name"),
-        crate::app::ActiveModal::None => {}
+        ActiveModal::AddPerson => render_add_entity_modal(f, app, "Add Person", "Name"),
+        ActiveModal::AddBudget => render_add_entity_modal(
+            f,
+            app,
+            "Add Budget",
+            "Name;CategoryID(optional);Amount(in cents);Period(monthly|weekly|yearly)",
+        ),
+        ActiveModal::None => {}
     }
 }
 
 fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
     let area = centered_rect(60, 20, f.area());
-    f.render_widget(ratatui::widgets::Clear, area);
+    f.render_widget(Clear, area);
 
     let block = Block::default()
         .title(title)
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
 
     let content = Paragraph::new(format!(
         "Format: {}\n\nInput: {}\n\n(Enter to submit, Esc to cancel)",
         hint, app.input_buffer
     ))
     .block(block)
-    .style(Style::default().fg(Color::White));
+    .style(Style::default().fg(theme::FOREGROUND));
 
     f.render_widget(content, area);
 }
 
 fn render_add_record_modal(f: &mut Frame, app: &App) {
     let area = centered_rect(60, 20, f.area());
-    f.render_widget(ratatui::widgets::Clear, area); // Clear background
+    f.render_widget(Clear, area); // Clear background
 
     let block = Block::default()
         .title("Add Record")
         .borders(Borders::ALL)
-        .style(Style::default().bg(Color::Black));
+        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
 
     let content = Paragraph::new(format!(
         "Enter record details (YYYY-MM-DD;Amount;Payee)\n\nInput: {}\n\n(Press Enter to submit, Esc to cancel)",
         app.input_buffer
     ))
     .block(block)
-    .style(Style::default().fg(Color::White));
+    .style(Style::default().fg(theme::FOREGROUND));
 
     f.render_widget(content, area);
 }
 
+/// Returns a centered rectangular area occupying percent_x by percent_y of the passed Rect.
 fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
-    let popup_layout = Layout::default()
+    // Vertical split: top margin, popup height, bottom margin
+    let vertical = Layout::default()
         .direction(Direction::Vertical)
         .constraints(
             [
@@ -99,7 +110,8 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
         )
         .split(r);
 
-    Layout::default()
+    // Horizontal split of the middle vertical chunk
+    let horizontal = Layout::default()
         .direction(Direction::Horizontal)
         .constraints(
             [
@@ -109,17 +121,25 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
             ]
             .as_ref(),
         )
-        .split(popup_layout[1])[1]
+        .split(vertical[1]);
+
+    // Return the centered rect
+    horizontal[1]
 }
 
 fn render_header(f: &mut Frame, app: &App, area: Rect) {
     let titles: Vec<Line> = ["Home", "Manager", "Insights"]
         .iter()
-        .map(|t| Line::from(Span::styled(*t, Style::default().fg(Color::Green))))
+        .map(|t| Line::from(Span::styled(*t, Style::default().fg(theme::ACCENT))))
         .collect();
 
     let tabs = Tabs::new(titles)
-        .block(Block::default().borders(Borders::ALL).title("Bagels"))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Bagels")
+                .style(Style::default().fg(theme::BORDER)),
+        )
         .select(match app.current_tab {
             CurrentTab::Home => 0,
             CurrentTab::Manager => 1,
@@ -128,15 +148,12 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
         .highlight_style(
             Style::default()
                 .add_modifier(Modifier::BOLD)
-                .bg(Color::DarkGray),
+                .bg(theme::PRIMARY_ACTIVE)
+                .fg(theme::BACKGROUND),
         );
 
     f.render_widget(tabs, area);
 }
-
-// ... existing render functions ...
-// I will insert render_modal into the main ui function instead of replacing everything repeatedly.
-// But wait, replace_file_content works on chunks. I'll fix the header first.
 
 fn render_home(f: &mut Frame, app: &App, area: Rect) {
     let chunks = Layout::default()
@@ -158,16 +175,21 @@ fn render_home(f: &mut Frame, app: &App, area: Rect) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .title("Accounts Summary"),
+                .title("Accounts Summary")
+                .style(Style::default().fg(theme::BORDER)),
         )
-        .style(Style::default().fg(Color::Cyan));
+        .style(Style::default().fg(theme::INFO));
     f.render_widget(summary, chunks[0]);
 
     // Records Table
     let header_cells = ["Date", "Payee", "Note", "Amount"]
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(Color::Red)));
-    let header = Row::new(header_cells).style(Style::default().bg(Color::Blue));
+        .map(|h| Cell::from(*h).style(Style::default().fg(theme::WARNING)));
+    let header = Row::new(header_cells).style(
+        Style::default()
+            .bg(theme::SECONDARY_ACTIVE)
+            .fg(theme::FOREGROUND),
+    );
 
     let rows = app.recent_records.iter().map(|(record, splits)| {
         let total = splits.iter().map(|s| s.amount).sum::<i64>();
@@ -178,7 +200,7 @@ fn render_home(f: &mut Frame, app: &App, area: Rect) {
             Cell::from(record.note.clone().unwrap_or_default()),
             Cell::from(amount_str),
         ];
-        Row::new(cells)
+        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
     });
 
     let t = Table::new(
@@ -194,7 +216,8 @@ fn render_home(f: &mut Frame, app: &App, area: Rect) {
     .block(
         Block::default()
             .borders(Borders::ALL)
-            .title("Recent Records"),
+            .title("Recent Records")
+            .style(Style::default().fg(theme::BORDER)),
     );
 
     f.render_widget(t, chunks[1]);
@@ -206,39 +229,51 @@ fn render_manager(f: &mut Frame, app: &App, area: Rect) {
         .constraints([Constraint::Length(3), Constraint::Min(0)])
         .split(area);
 
-    // Sub-tabs
-    let sub_titles: Vec<Line> = ["Accounts", "Categories", "People"]
+    // Sub-tabs (include Budgets)
+    let sub_titles: Vec<Line> = ["Accounts", "Categories", "People", "Budgets"]
         .iter()
-        .map(|t| Line::from(Span::styled(*t, Style::default().fg(Color::Cyan))))
+        .map(|t| Line::from(Span::styled(*t, Style::default().fg(theme::INFO))))
         .collect();
 
     let sub_tabs = Tabs::new(sub_titles)
-        .block(Block::default().borders(Borders::ALL).title("Manager"))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Manager")
+                .style(Style::default().fg(theme::BORDER)),
+        )
         .select(match app.manager_sub_tab {
-            crate::app::ManagerSubTab::Accounts => 0,
-            crate::app::ManagerSubTab::Categories => 1,
-            crate::app::ManagerSubTab::People => 2,
+            ManagerSubTab::Accounts => 0,
+            ManagerSubTab::Categories => 1,
+            ManagerSubTab::People => 2,
+            ManagerSubTab::Budgets => 3,
         })
         .highlight_style(
             Style::default()
                 .add_modifier(Modifier::BOLD)
-                .bg(Color::DarkGray),
+                .bg(theme::PRIMARY_ACTIVE)
+                .fg(theme::BACKGROUND),
         );
     f.render_widget(sub_tabs, chunks[0]);
 
     // Content based on sub-tab
     match app.manager_sub_tab {
-        crate::app::ManagerSubTab::Accounts => render_accounts_list(f, app, chunks[1]),
-        crate::app::ManagerSubTab::Categories => render_categories_list(f, app, chunks[1]),
-        crate::app::ManagerSubTab::People => render_people_list(f, app, chunks[1]),
+        ManagerSubTab::Accounts => render_accounts_list(f, app, chunks[1]),
+        ManagerSubTab::Categories => render_categories_list(f, app, chunks[1]),
+        ManagerSubTab::People => render_people_list(f, app, chunks[1]),
+        ManagerSubTab::Budgets => render_budgets_list(f, app, chunks[1]),
     }
 }
 
 fn render_accounts_list(f: &mut Frame, app: &App, area: Rect) {
     let header_cells = ["ID", "Name", "Type", "Active"]
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(Color::Yellow)));
-    let header = Row::new(header_cells).style(Style::default().bg(Color::Blue));
+        .map(|h| Cell::from(*h).style(Style::default().fg(theme::SYNTAX_NUMBER)));
+    let header = Row::new(header_cells).style(
+        Style::default()
+            .bg(theme::SECONDARY_ACTIVE)
+            .fg(theme::FOREGROUND),
+    );
 
     let rows = app.accounts.iter().map(|acc| {
         let cells = vec![
@@ -247,7 +282,7 @@ fn render_accounts_list(f: &mut Frame, app: &App, area: Rect) {
             Cell::from(acc.type_.clone()),
             Cell::from(if acc.active { "Yes" } else { "No" }),
         ];
-        Row::new(cells)
+        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
     });
 
     let t = Table::new(
@@ -260,7 +295,12 @@ fn render_accounts_list(f: &mut Frame, app: &App, area: Rect) {
         ],
     )
     .header(header)
-    .block(Block::default().borders(Borders::ALL).title("Accounts"));
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title("Accounts")
+            .style(Style::default().fg(theme::BORDER)),
+    );
 
     f.render_widget(t, area);
 }
@@ -268,8 +308,12 @@ fn render_accounts_list(f: &mut Frame, app: &App, area: Rect) {
 fn render_categories_list(f: &mut Frame, app: &App, area: Rect) {
     let header_cells = ["ID", "Name", "Parent ID"]
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(Color::Yellow)));
-    let header = Row::new(header_cells).style(Style::default().bg(Color::Blue));
+        .map(|h| Cell::from(*h).style(Style::default().fg(theme::SYNTAX_NUMBER)));
+    let header = Row::new(header_cells).style(
+        Style::default()
+            .bg(theme::SECONDARY_ACTIVE)
+            .fg(theme::FOREGROUND),
+    );
 
     let rows = app.categories.iter().map(|cat| {
         let cells = vec![
@@ -277,7 +321,7 @@ fn render_categories_list(f: &mut Frame, app: &App, area: Rect) {
             Cell::from(cat.name.clone()),
             Cell::from(cat.parent_id.map(|i| i.to_string()).unwrap_or_default()),
         ];
-        Row::new(cells)
+        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
     });
 
     let t = Table::new(
@@ -289,7 +333,12 @@ fn render_categories_list(f: &mut Frame, app: &App, area: Rect) {
         ],
     )
     .header(header)
-    .block(Block::default().borders(Borders::ALL).title("Categories"));
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title("Categories")
+            .style(Style::default().fg(theme::BORDER)),
+    );
 
     f.render_widget(t, area);
 }
@@ -297,20 +346,72 @@ fn render_categories_list(f: &mut Frame, app: &App, area: Rect) {
 fn render_people_list(f: &mut Frame, app: &App, area: Rect) {
     let header_cells = ["ID", "Name"]
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(Color::Yellow)));
-    let header = Row::new(header_cells).style(Style::default().bg(Color::Blue));
+        .map(|h| Cell::from(*h).style(Style::default().fg(theme::SYNTAX_NUMBER)));
+    let header = Row::new(header_cells).style(
+        Style::default()
+            .bg(theme::SECONDARY_ACTIVE)
+            .fg(theme::FOREGROUND),
+    );
 
     let rows = app.people.iter().map(|person| {
         let cells = vec![
             Cell::from(person.id.map(|i| i.to_string()).unwrap_or_default()),
             Cell::from(person.name.clone()),
         ];
-        Row::new(cells)
+        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
     });
 
     let t = Table::new(rows, [Constraint::Length(5), Constraint::Min(20)])
         .header(header)
-        .block(Block::default().borders(Borders::ALL).title("People"));
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("People")
+                .style(Style::default().fg(theme::BORDER)),
+        );
+
+    f.render_widget(t, area);
+}
+
+fn render_budgets_list(f: &mut Frame, app: &App, area: Rect) {
+    let header_cells = ["ID", "Name", "Category ID", "Amount", "Period"]
+        .iter()
+        .map(|h| Cell::from(*h).style(Style::default().fg(theme::SYNTAX_NUMBER)));
+    let header = Row::new(header_cells).style(
+        Style::default()
+            .bg(theme::SECONDARY_ACTIVE)
+            .fg(theme::FOREGROUND),
+    );
+
+    let rows = app.budgets.iter().map(|b| {
+        let amount_str = format!("{:.2}", b.amount as f64 / 100.0);
+        let cells = vec![
+            Cell::from(b.id.map(|i| i.to_string()).unwrap_or_default()),
+            Cell::from(b.name.clone()),
+            Cell::from(b.category_id.map(|i| i.to_string()).unwrap_or_default()),
+            Cell::from(amount_str),
+            Cell::from(b.period.clone()),
+        ];
+        Row::new(cells).style(Style::default().fg(theme::FOREGROUND))
+    });
+
+    let t = Table::new(
+        rows,
+        [
+            Constraint::Length(5),
+            Constraint::Min(15),
+            Constraint::Length(12),
+            Constraint::Length(10),
+            Constraint::Length(10),
+        ],
+    )
+    .header(header)
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title("Budgets")
+            .style(Style::default().fg(theme::BORDER)),
+    );
 
     f.render_widget(t, area);
 }
@@ -322,8 +423,12 @@ fn render_footer(f: &mut Frame, app: &App, area: Rect) {
         CurrentTab::Insights => "Tab: Switch View | q: Quit",
     };
     let p = Paragraph::new(hints)
-        .style(Style::default().fg(Color::Gray))
-        .block(Block::default().borders(Borders::ALL));
+        .style(Style::default().fg(theme::MUTED_FOREGROUND))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .style(Style::default().fg(theme::BORDER)),
+        );
     f.render_widget(p, area);
 }
 
@@ -331,25 +436,26 @@ fn render_footer(f: &mut Frame, app: &App, area: Rect) {
 fn render_insights(f: &mut Frame, app: &App, area: Rect) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(3), // Title
-            Constraint::Min(0),    // Chart
-        ])
+        .constraints([Constraint::Length(3), Constraint::Min(0)])
         .split(area);
 
     // Title
     let title = Paragraph::new("Spending by Category")
         .style(
             Style::default()
-                .fg(Color::Yellow)
+                .fg(theme::SYNTAX_NUMBER)
                 .add_modifier(Modifier::BOLD),
         )
-        .block(Block::default().borders(Borders::ALL).title("Insights"));
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Insights")
+                .style(Style::default().fg(theme::BORDER)),
+        );
     f.render_widget(title, chunks[0]);
 
     // Calculate spending per category
-    let mut category_spending: std::collections::HashMap<String, i64> =
-        std::collections::HashMap::new();
+    let mut category_spending: HashMap<String, i64> = HashMap::new();
     for (_record, splits) in &app.recent_records {
         for split in splits {
             let cat_name = split
@@ -374,36 +480,39 @@ fn render_insights(f: &mut Frame, app: &App, area: Rect) {
         .iter()
         .take(10) // Top 10 categories
         .map(|(name, amount)| {
-            let bar_len = match max_amount {
-                m if m > 0 => (*amount as usize * bar_width) / m as usize,
-                _ => 0,
+            let bar_len = if max_amount > 0 {
+                (*amount as usize * bar_width) / max_amount as usize
+            } else {
+                0
             };
             let bar = "█".repeat(bar_len);
             let amount_str = format!("{:.2}", *amount as f64 / 100.0);
             Line::from(vec![
                 Span::styled(
                     format!("{:>15} ", name.chars().take(15).collect::<String>()),
-                    Style::default().fg(Color::Cyan),
+                    Style::default().fg(theme::INFO),
                 ),
-                Span::styled(bar, Style::default().fg(Color::Green)),
+                Span::styled(bar, Style::default().fg(theme::SUCCESS)),
                 Span::styled(
                     format!(" ${}", amount_str),
-                    Style::default().fg(Color::White),
+                    Style::default().fg(theme::FOREGROUND),
                 ),
             ])
         })
         .collect();
 
-    let chart_text = match bar_lines.len() {
-        0 => Paragraph::new("No spending data yet. Add some records to see insights.")
-            .style(Style::default().fg(Color::Gray)),
-        _ => Paragraph::new(bar_lines),
+    let chart_text = if bar_lines.is_empty() {
+        Paragraph::new("No spending data yet. Add some records to see insights.")
+            .style(Style::default().fg(theme::MUTED_FOREGROUND))
+    } else {
+        Paragraph::new(bar_lines)
     };
 
     let chart = chart_text.block(
         Block::default()
             .borders(Borders::ALL)
-            .title("Top Categories"),
+            .title("Top Categories")
+            .style(Style::default().fg(theme::BORDER)),
     );
     f.render_widget(chart, chunks[1]);
 }
