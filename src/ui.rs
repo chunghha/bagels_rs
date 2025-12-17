@@ -61,22 +61,40 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
     let area = centered_rect(60, 40, f.area()); // Increased height for search results
     f.render_widget(Clear, area);
 
+    // Use red border for error state, otherwise use theme border
+    let border_color = if app.has_validation_error() {
+        theme::ERROR
+    } else {
+        theme::BORDER
+    };
+
     let block = Block::default()
         .title(title)
         .borders(Borders::ALL)
-        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
+        .style(Style::default().bg(theme::BACKGROUND).fg(border_color));
 
-    let mut lines = vec![
-        Line::from(vec![
-            Span::styled("Format: ", Style::default().fg(theme::INFO)),
-            Span::raw(hint),
-        ]),
-        Line::from(""),
-        Line::from(vec![
-            Span::styled("Input: ", Style::default().fg(theme::INFO)),
-            Span::raw(app.input_buffer.clone()),
-        ]),
-    ];
+    let mut lines = vec![];
+
+    // Show validation error first if present
+    if let Some(error_msg) = &app.validation_error {
+        lines.push(Line::from(vec![Span::styled(
+            format!("✗ Error: {}", error_msg),
+            Style::default()
+                .fg(theme::ERROR)
+                .add_modifier(Modifier::BOLD),
+        )]));
+        lines.push(Line::from(""));
+    }
+
+    lines.push(Line::from(vec![
+        Span::styled("Format: ", Style::default().fg(theme::INFO)),
+        Span::raw(hint),
+    ]));
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![
+        Span::styled("Input: ", Style::default().fg(theme::INFO)),
+        Span::raw(app.input_buffer.clone()),
+    ]));
 
     // Add search results if available
     if !app.search_results.is_empty() {
@@ -124,20 +142,52 @@ fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
 }
 
 fn render_add_record_modal(f: &mut Frame, app: &App) {
-    let area = centered_rect(60, 20, f.area());
+    let area = centered_rect(60, 25, f.area());
     f.render_widget(Clear, area); // Clear background
+
+    // Use red border for error state, otherwise use theme border
+    let border_color = if app.has_validation_error() {
+        theme::ERROR
+    } else {
+        theme::BORDER
+    };
 
     let block = Block::default()
         .title("Add Record")
         .borders(Borders::ALL)
-        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
+        .style(Style::default().bg(theme::BACKGROUND).fg(border_color));
 
-    let content = Paragraph::new(format!(
-        "Enter record details (YYYY-MM-DD;Amount;Payee)\n\nInput: {}\n\n(Press Enter to submit, Esc to cancel)",
-        app.input_buffer
-    ))
-    .block(block)
-    .style(Style::default().fg(theme::FOREGROUND));
+    let mut lines = vec![];
+
+    // Show validation error first if present
+    if let Some(error_msg) = &app.validation_error {
+        lines.push(Line::from(vec![Span::styled(
+            format!("✗ Error: {}", error_msg),
+            Style::default()
+                .fg(theme::ERROR)
+                .add_modifier(Modifier::BOLD),
+        )]));
+        lines.push(Line::from(""));
+    }
+
+    lines.push(Line::from(vec![
+        Span::styled("Format: ", Style::default().fg(theme::INFO)),
+        Span::raw("YYYY-MM-DD;Amount;Note(optional)"),
+    ]));
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![
+        Span::styled("Input: ", Style::default().fg(theme::INFO)),
+        Span::raw(app.input_buffer.clone()),
+    ]));
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![Span::styled(
+        "(Enter to submit, Esc to cancel)",
+        Style::default().fg(theme::MUTED_FOREGROUND),
+    )]));
+
+    let content = Paragraph::new(lines)
+        .block(block)
+        .style(Style::default().fg(theme::FOREGROUND));
 
     f.render_widget(content, area);
 }

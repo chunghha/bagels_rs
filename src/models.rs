@@ -83,3 +83,33 @@ pub struct BudgetComparison {
     pub actual_spending: i64, // Cents (absolute value)
     pub period: String,
 }
+
+/// Budget alert for dashboard display
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BudgetAlert {
+    pub category_id: i64,
+    pub category_name: String,
+    pub alert_type: AlertType,
+    pub percentage: f32,
+    pub amount_used: i64,  // Cents
+    pub amount_limit: i64, // Cents
+}
+
+/// Alert type for budget status
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub enum AlertType {
+    OnTrack,
+    Caution(f32), // percentage
+    Over(i64),    // amount over in cents
+}
+
+/// Dashboard data aggregation
+#[derive(Debug, Clone)]
+pub struct DashboardData {
+    pub total_spent: i64,                               // Cents this month
+    pub transaction_count: usize,                       // Count this month
+    pub average_transaction: i64,                       // Cents
+    pub budget_alerts: Vec<BudgetAlert>,                // Alerts for current period
+    pub top_categories: Vec<(Category, i64, f32)>,      // (category, amount, percentage)
+    pub recent_transactions: Vec<(Record, Vec<Split>)>, // Last 5 transactions
+}

@@ -18,6 +18,7 @@ pub enum InputMode {
     Editing,
 }
 
+#[derive(Debug, PartialEq)]
 pub enum ActiveModal {
     None,
     AddRecord,
@@ -72,6 +73,9 @@ pub struct App {
     // Validation State
     pub validation_error: Option<String>,
     pub validation_field: Option<String>,
+
+    // Dashboard Data
+    pub dashboard_data: Option<crate::models::DashboardData>,
 }
 
 impl App {
@@ -102,6 +106,7 @@ impl App {
             search_selected_index: 0,
             validation_error: None,
             validation_field: None,
+            dashboard_data: None,
         }
     }
 
@@ -151,42 +156,39 @@ impl App {
     }
 
     pub fn submit_record(&mut self) {
-        // Simple placeholder parsing: "YYYY-MM-DD;Amount;Payee"
+        // Format: "YYYY-MM-DD;Amount;Note"
         let parts: Vec<&str> = self.input_buffer.split(';').collect();
-        if parts.len() < 3 {
+        if parts.len() < 2 {
+            self.set_validation_error(
+                "record",
+                "Invalid format. Use: YYYY-MM-DD;Amount;Note".to_string(),
+            );
             return;
         }
 
+        // Copy the strings to avoid borrow checker issues
         let date = parts[0].trim().to_string();
-        let amount: i64 = parts[1].trim().parse().unwrap_or(0);
-        let payee_name = parts[2].trim();
+        let amount_str = parts[1].trim().to_string();
+        let note = parts
+            .get(2)
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default();
 
-        // 1. Get or Create Payee
-        // Ideally we check if exists, but for now create new for simplicity or we'd need a check method
-        // But create_person insert might fail (not unique?) or we don't care.
-        // Let's just create one.
-        let payee_id = self.db.create_person(payee_name).ok();
+        // Use a default account and category (ID 1)
+        // In a real app, these would be selected from UI
+        let account_id = 1i64;
+        let category_id = 1i64;
 
-        // 2. Create Split (Simple: 1 split to a default category/account for now)
-        // In a real app we'd select account/category.
-        // Let's assume account_id=1 and category_id=1 exist or are nullable.
-        // We'll just create a stub split.
-        let split = crate::models::Split {
-            id: None,
-            record_id: 0, // Ignored by create_transaction
-            category_id: None,
-            account_id: None,
-            amount,
-            memo: Some("Imported".to_string()),
-            transfer_related_record_id: None,
-        };
-
-        let _ = self
-            .db
-            .create_transaction(&date, payee_id, None, vec![split]);
-
-        self.toggle_add_record_modal();
-        self.load_data(); // Refresh
+        match self.validate_and_create_record(&date, &amount_str, &note, account_id, category_id) {
+            Ok(()) => {
+                self.clear_validation_error();
+                self.toggle_add_record_modal();
+                self.load_data();
+            }
+            Err(err) => {
+                self.set_validation_error("record", err);
+            }
+        }
     }
 
     pub fn toggle_add_entity_modal(&mut self) {
@@ -226,32 +228,83 @@ impl App {
         }
         match self.active_modal {
             ActiveModal::AddAccount => {
-                // Format: "Name;Type"
+                // Format: "Name;Type" (Type is optional)
                 let parts: Vec<&str> = self.input_buffer.split(';').collect();
-                if parts.len() >= 2 {
-                    let _ = self.db.create_account(parts[0].trim(), parts[1].trim());
+                let name = parts
+                    .first()
+                    .map(|s| s.trim().to_string())
+                    .unwrap_or_default();
+
+                match self.validate_and_create_account(&name) {
+                    Ok(()) => {
+                        self.clear_validation_error();
+                        self.toggle_add_entity_modal();
+                        self.load_data();
+                    }
+                    Err(err) => {
+                        self.set_validation_error("name", err);
+                    }
                 }
             }
             ActiveModal::AddCategory => {
                 // Format: "Name;ParentID" (ParentID optional)
                 let parts: Vec<&str> = self.input_buffer.split(';').collect();
-                let name = parts.first().map(|s| s.trim()).unwrap_or("");
+                let name = parts
+                    .first()
+                    .map(|s| s.trim().to_string())
+                    .unwrap_or_default();
                 let parent_id = parts.get(1).and_then(|s| s.trim().parse().ok());
-                if !name.is_empty() {
-                    let _ = self.db.create_category(name, parent_id);
+
+                match self.validate_and_create_category(&name, parent_id) {
+                    Ok(()) => {
+                        self.clear_validation_error();
+                        self.toggle_add_entity_modal();
+                        self.load_data();
+                    }
+                    Err(err) => {
+                        self.set_validation_error("name", err);
+                    }
                 }
             }
             ActiveModal::AddPerson => {
                 // Format: "Name"
-                let name = self.input_buffer.trim();
-                if !name.is_empty() {
-                    let _ = self.db.create_person(name);
+                let name = self.input_buffer.trim().to_string();
+
+                match self.validate_and_create_person(&name) {
+                    Ok(()) => {
+                        self.clear_validation_error();
+                        self.toggle_add_entity_modal();
+                        self.load_data();
+                    }
+                    Err(err) => {
+                        self.set_validation_error("name", err);
+                    }
+                }
+            }
+            ActiveModal::AddBudget => {
+                // Format: "Name;CategoryID;Amount;Period"
+                let parts: Vec<&str> = self.input_buffer.split(';').collect();
+                if parts.len() >= 4 {
+                    let name = parts[0].trim().to_string();
+                    let category_id: i64 = parts[1].trim().parse().unwrap_or(0);
+                    let amount_str = parts[2].trim().to_string();
+                    let period = parts[3].trim().to_string();
+
+                    match self.validate_and_create_budget(&name, category_id, &amount_str, &period)
+                    {
+                        Ok(()) => {
+                            self.clear_validation_error();
+                            self.toggle_add_entity_modal();
+                            self.load_data();
+                        }
+                        Err(err) => {
+                            self.set_validation_error("budget", err);
+                        }
+                    }
                 }
             }
             _ => {}
         }
-        self.toggle_add_entity_modal();
-        self.load_data();
     }
 
     pub fn next_tab(&mut self) {
@@ -531,5 +584,142 @@ impl App {
             .create_budget(name, Some(category_id), amount, period)
             .map(|_| ())
             .map_err(|e| format!("Failed to create budget: {}", e))
+    }
+
+    /// Get current month in YYYY-MM format
+    fn get_current_month_range(&self) -> (String, String) {
+        let now = Local::now();
+        let year = now.year();
+        let month = now.month();
+        let start = format!("{:04}-{:02}-01", year, month);
+        let end = format!("{:04}-{:02}-31", year, month); // Will be clamped by DB
+        (start, end)
+    }
+
+    /// Get monthly summary: (total_spent, transaction_count, average)
+    fn get_monthly_summary(&self) -> Result<(i64, usize, i64), String> {
+        let (start, end) = self.get_current_month_range();
+        let records = self
+            .db
+            .get_records_by_date(&start, &end, 1000)
+            .map_err(|e| format!("Failed to fetch records: {}", e))?;
+
+        let total_spent: i64 = records
+            .iter()
+            .flat_map(|(_, splits)| splits.iter())
+            .map(|s| s.amount.abs())
+            .sum();
+
+        let count = records.len();
+        let average = if count > 0 {
+            total_spent / count as i64
+        } else {
+            0
+        };
+
+        Ok((total_spent, count, average))
+    }
+
+    /// Get budget alerts for current month
+    fn get_dashboard_budget_alerts(&self) -> Result<Vec<crate::models::BudgetAlert>, String> {
+        let (start, end) = self.get_current_month_range();
+        let comparisons = self
+            .db
+            .get_budget_comparisons(&start, &end)
+            .map_err(|e| format!("Failed to fetch budget comparisons: {}", e))?;
+
+        let alerts: Vec<crate::models::BudgetAlert> = comparisons
+            .iter()
+            .map(|comp| {
+                let percentage = if comp.budget_limit > 0 {
+                    (comp.actual_spending as f32 / comp.budget_limit as f32) * 100.0
+                } else {
+                    0.0
+                };
+
+                let alert_type = if comp.actual_spending > comp.budget_limit {
+                    let over = comp.actual_spending - comp.budget_limit;
+                    crate::models::AlertType::Over(over)
+                } else if percentage >= 75.0 {
+                    crate::models::AlertType::Caution(percentage)
+                } else {
+                    crate::models::AlertType::OnTrack
+                };
+
+                crate::models::BudgetAlert {
+                    category_id: comp.budget_id,
+                    category_name: comp
+                        .category_name
+                        .clone()
+                        .unwrap_or_else(|| "Uncategorized".to_string()),
+                    alert_type,
+                    percentage,
+                    amount_used: comp.actual_spending,
+                    amount_limit: comp.budget_limit,
+                }
+            })
+            .collect();
+
+        Ok(alerts)
+    }
+
+    /// Get top categories with amounts and percentages
+    fn get_top_categories(&self) -> Result<Vec<(crate::models::Category, i64, f32)>, String> {
+        let (start, end) = self.get_current_month_range();
+        let mut spending = self
+            .db
+            .get_spending_by_category(&start, &end)
+            .map_err(|e| format!("Failed to fetch spending: {}", e))?;
+
+        // Sort by amount descending
+        spending.sort_by(|a, b| b.total_amount.cmp(&a.total_amount));
+
+        // Calculate total for percentages
+        let total: i64 = spending.iter().map(|s| s.total_amount).sum();
+
+        // Get top 5 with category objects and percentages
+        let mut result = Vec::new();
+        for spend in spending.iter().take(5) {
+            if let Some(cat_id) = spend.category_id {
+                if let Ok(Some(category)) = self.db.get_category(cat_id) {
+                    let percentage = if total > 0 {
+                        (spend.total_amount as f32 / total as f32) * 100.0
+                    } else {
+                        0.0
+                    };
+                    result.push((category, spend.total_amount, percentage));
+                }
+            }
+        }
+
+        Ok(result)
+    }
+
+    /// Load all dashboard data
+    pub fn load_dashboard_data(&mut self) -> Result<(), String> {
+        let (total_spent, transaction_count, average_transaction) = self.get_monthly_summary()?;
+        let budget_alerts = self.get_dashboard_budget_alerts()?;
+        let top_categories = self.get_top_categories()?;
+
+        let recent_transactions = self
+            .db
+            .get_recent_records(5)
+            .map_err(|e| format!("Failed to fetch recent records: {}", e))?;
+
+        self.dashboard_data = Some(crate::models::DashboardData {
+            total_spent,
+            transaction_count,
+            average_transaction,
+            budget_alerts,
+            top_categories,
+            recent_transactions,
+        });
+
+        Ok(())
+    }
+
+    /// Refresh dashboard data (called on 'r' key in Home tab)
+    pub fn refresh_dashboard_data(&mut self) {
+        let _ = self.load_dashboard_data();
     }
 }

@@ -1125,3 +1125,338 @@ fn test_app_validate_budget_valid() {
     assert_eq!(budgets[0].category_id, Some(category_id));
     assert_eq!(budgets[0].amount, 50000); // 500.00 in cents
 }
+
+/// Test: Submit account with validation - invalid name shows error
+#[test]
+fn test_submit_account_validation_error() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+    app.active_modal = bagels_rs::app::ActiveModal::AddAccount;
+    app.input_mode = bagels_rs::app::InputMode::Editing;
+
+    // Submit empty account (should set error)
+    app.input_buffer = "".to_string();
+    app.submit_entity();
+
+    // Error should be set (submit_entity doesn't set error for empty, it just returns)
+    // Try with spaces only
+    app.input_buffer = "   ".to_string();
+    app.submit_entity();
+    assert!(app.has_validation_error());
+    assert!(app.validation_error.as_ref().unwrap().contains("required"));
+}
+
+/// Test: Submit account with validation - valid name succeeds
+#[test]
+fn test_submit_account_validation_success() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+    app.active_modal = bagels_rs::app::ActiveModal::AddAccount;
+    app.input_mode = bagels_rs::app::InputMode::Editing;
+
+    // Submit valid account
+    app.input_buffer = "Savings".to_string();
+    app.submit_entity();
+
+    // No error should be set
+    assert!(!app.has_validation_error());
+
+    // Modal should be closed and data loaded
+    assert_eq!(app.active_modal, bagels_rs::app::ActiveModal::None);
+
+    // Verify account was created
+    let accounts = app.db.get_accounts().unwrap();
+    assert_eq!(accounts.len(), 1);
+    assert_eq!(accounts[0].name, "Savings");
+}
+
+/// Test: Validation error cleared on input change
+#[test]
+fn test_validation_error_cleared_on_input() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Set validation error
+    app.set_validation_error("name", "Name is required".to_string());
+    assert!(app.has_validation_error());
+
+    // Clear on input (simulating user typing)
+    app.clear_validation_error();
+    assert!(!app.has_validation_error());
+}
+
+// =============================================================================
+// PHASE 3.6: DASHBOARD TESTS
+// =============================================================================
+
+/// Test: Dashboard data structure initializes correctly
+#[test]
+fn test_dashboard_data_structure() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Initially dashboard_data should be None
+    assert!(app.dashboard_data.is_none());
+
+    // Create some test data
+    app.db.create_account("Checking", "checking").unwrap();
+    app.db.create_category("Food", None).unwrap();
+    app.db
+        .create_transaction(
+            "2025-12-16",
+            None,
+            None,
+            vec![bagels_rs::models::Split {
+                id: None,
+                record_id: 1,
+                category_id: Some(1),
+                account_id: Some(1),
+                amount: 5000, // $50.00
+                memo: None,
+                transfer_related_record_id: None,
+            }],
+        )
+        .unwrap();
+
+    // Load dashboard data
+    app.load_dashboard_data().unwrap();
+
+    // Dashboard data should be populated
+    assert!(app.dashboard_data.is_some());
+
+    let data = app.dashboard_data.unwrap();
+    assert_eq!(data.total_spent, 5000);
+    assert_eq!(data.transaction_count, 1);
+    assert_eq!(data.average_transaction, 5000);
+}
+
+/// Test: Monthly summary calculation
+#[test]
+fn test_dashboard_monthly_summary() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Create test data
+    app.db.create_account("Checking", "checking").unwrap();
+    app.db.create_category("Food", None).unwrap();
+
+    // Add 3 transactions
+    for i in 0..3 {
+        app.db
+            .create_transaction(
+                "2025-12-16",
+                None,
+                None,
+                vec![bagels_rs::models::Split {
+                    id: None,
+                    record_id: i as i64 + 1,
+                    category_id: Some(1),
+                    account_id: Some(1),
+                    amount: 3000 + (i as i64 * 1000), // $30, $40, $50
+                    memo: None,
+                    transfer_related_record_id: None,
+                }],
+            )
+            .unwrap();
+    }
+
+    app.load_dashboard_data().unwrap();
+
+    let data = app.dashboard_data.unwrap();
+    assert_eq!(data.total_spent, 12000); // $30 + $40 + $50
+    assert_eq!(data.transaction_count, 3);
+    assert_eq!(data.average_transaction, 4000); // 12000 / 3
+}
+
+/// Test: Top categories aggregation
+#[test]
+fn test_dashboard_top_categories() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Create test categories
+    app.db.create_account("Checking", "checking").unwrap();
+    app.db.create_category("Food", None).unwrap();
+    app.db.create_category("Transport", None).unwrap();
+
+    // Add transactions to different categories
+    app.db
+        .create_transaction(
+            "2025-12-16",
+            None,
+            None,
+            vec![bagels_rs::models::Split {
+                id: None,
+                record_id: 1,
+                category_id: Some(1), // Food
+                account_id: Some(1),
+                amount: 10000, // $100
+                memo: None,
+                transfer_related_record_id: None,
+            }],
+        )
+        .unwrap();
+
+    app.db
+        .create_transaction(
+            "2025-12-16",
+            None,
+            None,
+            vec![bagels_rs::models::Split {
+                id: None,
+                record_id: 2,
+                category_id: Some(2), // Transport
+                account_id: Some(1),
+                amount: 5000, // $50
+                memo: None,
+                transfer_related_record_id: None,
+            }],
+        )
+        .unwrap();
+
+    app.load_dashboard_data().unwrap();
+
+    let data = app.dashboard_data.unwrap();
+    assert_eq!(data.top_categories.len(), 2);
+
+    // Verify order (highest first)
+    assert_eq!(data.top_categories[0].0.id, Some(1)); // Food
+    assert_eq!(data.top_categories[0].1, 10000);
+    assert!(data.top_categories[0].2 > 66.0); // ~66.67%
+
+    assert_eq!(data.top_categories[1].0.id, Some(2)); // Transport
+    assert_eq!(data.top_categories[1].1, 5000);
+    assert!(data.top_categories[1].2 < 34.0); // ~33.33%
+}
+
+/// Test: Recent transactions list
+#[test]
+fn test_dashboard_recent_transactions() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Create test data
+    app.db.create_account("Checking", "checking").unwrap();
+    app.db.create_category("Food", None).unwrap();
+
+    // Add 10 transactions
+    for i in 0..10 {
+        app.db
+            .create_transaction(
+                "2025-12-16",
+                None,
+                None,
+                vec![bagels_rs::models::Split {
+                    id: None,
+                    record_id: i as i64 + 1,
+                    category_id: Some(1),
+                    account_id: Some(1),
+                    amount: 1000,
+                    memo: None,
+                    transfer_related_record_id: None,
+                }],
+            )
+            .unwrap();
+    }
+
+    app.load_dashboard_data().unwrap();
+
+    let data = app.dashboard_data.unwrap();
+    // Should only fetch 5 most recent
+    assert_eq!(data.recent_transactions.len(), 5);
+}
+
+/// Test: Refresh dashboard data
+#[test]
+fn test_dashboard_refresh() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    let mut app = bagels_rs::app::App::new(db);
+
+    // Create initial data
+    app.db.create_account("Checking", "checking").unwrap();
+    app.db.create_category("Food", None).unwrap();
+    app.db
+        .create_transaction(
+            "2025-12-16",
+            None,
+            None,
+            vec![bagels_rs::models::Split {
+                id: None,
+                record_id: 1,
+                category_id: Some(1),
+                account_id: Some(1),
+                amount: 5000,
+                memo: None,
+                transfer_related_record_id: None,
+            }],
+        )
+        .unwrap();
+
+    app.load_dashboard_data().unwrap();
+    let initial_count = app.dashboard_data.as_ref().unwrap().transaction_count;
+
+    // Add more data
+    app.db
+        .create_transaction(
+            "2025-12-16",
+            None,
+            None,
+            vec![bagels_rs::models::Split {
+                id: None,
+                record_id: 2,
+                category_id: Some(1),
+                account_id: Some(1),
+                amount: 3000,
+                memo: None,
+                transfer_related_record_id: None,
+            }],
+        )
+        .unwrap();
+
+    // Refresh dashboard
+    app.refresh_dashboard_data();
+    let updated_count = app.dashboard_data.as_ref().unwrap().transaction_count;
+
+    // Count should increase
+    assert_eq!(updated_count, initial_count + 1);
+}
