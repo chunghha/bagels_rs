@@ -55,6 +55,11 @@ pub fn ui(f: &mut Frame, app: &App) {
         ),
         ActiveModal::None => {}
     }
+
+    // Import modal overlay (independent from active_modal)
+    if app.import_state.is_some() {
+        render_import_modal(f, app);
+    }
 }
 
 fn render_add_entity_modal(f: &mut Frame, app: &App, title: &str, hint: &str) {
@@ -1171,4 +1176,289 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
             .style(Style::default().fg(theme::BORDER)),
     );
     f.render_widget(chart, area);
+}
+
+// ============================================================================
+// Import Modal Rendering
+// ============================================================================
+
+fn render_import_modal(f: &mut Frame, app: &App) {
+    if app.import_state.is_none() {
+        return;
+    }
+
+    match app.import_modal_step {
+        crate::models::ImportModalStep::SelectFile => render_file_selection_modal(f, app),
+        crate::models::ImportModalStep::Preview => render_import_preview_modal(f, app),
+        crate::models::ImportModalStep::Importing => render_import_progress_modal(f, app),
+        crate::models::ImportModalStep::Result => render_import_result_modal(f, app),
+    }
+}
+
+fn render_file_selection_modal(f: &mut Frame, app: &App) {
+    let area = centered_rect(60, 35, f.area());
+    f.render_widget(Clear, area);
+
+    let state = app.import_state.as_ref().unwrap();
+    let title = format!(
+        "Import Data (Format: {})",
+        match state.format {
+            crate::models::ImportFormat::CSV => "CSV",
+            crate::models::ImportFormat::JSON => "JSON",
+        }
+    );
+
+    let block = Block::default()
+        .title(title)
+        .borders(Borders::ALL)
+        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
+
+    let mut lines = vec![];
+
+    if !state.file_path.is_empty() {
+        lines.push(Line::from(vec![
+            Span::styled("File: ", Style::default().fg(theme::INFO)),
+            Span::raw(state.file_path.clone()),
+        ]));
+    } else {
+        lines.push(Line::from(vec![
+            Span::styled("File: ", Style::default().fg(theme::INFO)),
+            Span::styled(
+                "(enter file path)",
+                Style::default()
+                    .fg(theme::FOREGROUND)
+                    .add_modifier(Modifier::ITALIC),
+            ),
+        ]));
+    }
+
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![
+        Span::styled("Input path: ", Style::default().fg(theme::FOREGROUND)),
+        Span::raw(app.input_buffer.clone()),
+    ]));
+
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![
+        Span::styled("↵ Continue", Style::default().fg(theme::SUCCESS)),
+        Span::raw(" | "),
+        Span::styled("Esc Cancel", Style::default().fg(theme::ERROR)),
+    ]));
+
+    let paragraph = Paragraph::new(lines).block(block);
+    f.render_widget(paragraph, area);
+}
+
+fn render_import_preview_modal(f: &mut Frame, app: &App) {
+    let area = centered_rect(65, 50, f.area());
+    f.render_widget(Clear, area);
+
+    let state = app.import_state.as_ref().unwrap();
+
+    let block = Block::default()
+        .title("Import Preview")
+        .borders(Borders::ALL)
+        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
+
+    let mut lines = vec![];
+
+    lines.push(Line::from(vec![
+        Span::styled("File: ", Style::default().fg(theme::INFO)),
+        Span::raw(state.file_path.clone()),
+    ]));
+
+    lines.push(Line::from(vec![
+        Span::styled("Format: ", Style::default().fg(theme::INFO)),
+        Span::raw(match state.format {
+            crate::models::ImportFormat::CSV => "CSV",
+            crate::models::ImportFormat::JSON => "JSON",
+        }),
+    ]));
+
+    lines.push(Line::from(""));
+
+    let total_records = state.records_to_import.len();
+    let duplicate_count = state.duplicate_count();
+    let non_dup_count = state.non_duplicate_count();
+
+    lines.push(Line::from(vec![
+        Span::styled("Total Records: ", Style::default().fg(theme::FOREGROUND)),
+        Span::raw(format!("{}", total_records)),
+    ]));
+
+    lines.push(Line::from(vec![
+        Span::styled("Duplicate Records: ", Style::default().fg(theme::WARNING)),
+        Span::raw(format!("{}", duplicate_count)),
+    ]));
+
+    lines.push(Line::from(vec![
+        Span::styled("Records to Import: ", Style::default().fg(theme::SUCCESS)),
+        Span::raw(format!("{}", non_dup_count)),
+    ]));
+
+    lines.push(Line::from(""));
+
+    let skip_status = if state.skip_duplicates { "ON" } else { "OFF" };
+    let skip_color = if state.skip_duplicates {
+        theme::SUCCESS
+    } else {
+        theme::WARNING
+    };
+
+    lines.push(Line::from(vec![
+        Span::styled("Skip Duplicates: ", Style::default().fg(theme::FOREGROUND)),
+        Span::styled(
+            skip_status,
+            Style::default().fg(skip_color).add_modifier(Modifier::BOLD),
+        ),
+        Span::raw(" (Tab to toggle)"),
+    ]));
+
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![
+        Span::styled("↵ Import", Style::default().fg(theme::SUCCESS)),
+        Span::raw(" | "),
+        Span::styled("Esc Cancel", Style::default().fg(theme::ERROR)),
+    ]));
+
+    let paragraph = Paragraph::new(lines).block(block);
+    f.render_widget(paragraph, area);
+}
+
+fn render_import_progress_modal(f: &mut Frame, app: &App) {
+    let area = centered_rect(60, 30, f.area());
+    f.render_widget(Clear, area);
+
+    let state = app.import_state.as_ref().unwrap();
+
+    let block = Block::default()
+        .title("Importing...")
+        .borders(Borders::ALL)
+        .style(Style::default().bg(theme::BACKGROUND).fg(theme::BORDER));
+
+    let mut lines = vec![];
+
+    lines.push(Line::from(vec![
+        Span::styled("Progress: ", Style::default().fg(theme::FOREGROUND)),
+        Span::raw(format!(
+            "{}/{}",
+            state.import_progress,
+            state.records_to_import.len()
+        )),
+    ]));
+
+    let total = state.records_to_import.len().max(1);
+    let percentage = (state.import_progress * 100) / total;
+
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![
+        Span::styled("█", Style::default().fg(theme::PRIMARY)),
+        Span::raw(" "),
+        Span::raw(format!("{}%", percentage)),
+    ]));
+
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![Span::styled(
+        "Processing...",
+        Style::default()
+            .fg(theme::INFO)
+            .add_modifier(Modifier::ITALIC),
+    )]));
+
+    let paragraph = Paragraph::new(lines).block(block);
+    f.render_widget(paragraph, area);
+}
+
+fn render_import_result_modal(f: &mut Frame, app: &App) {
+    let area = centered_rect(65, 50, f.area());
+    f.render_widget(Clear, area);
+
+    let state = app.import_state.as_ref().unwrap();
+    let result = state.last_import_result.as_ref();
+
+    let border_color = match result {
+        Some(r) if r.errors.is_empty() => theme::SUCCESS,
+        _ => theme::ERROR,
+    };
+
+    let block = Block::default()
+        .title("Import Results")
+        .borders(Borders::ALL)
+        .style(Style::default().bg(theme::BACKGROUND).fg(border_color));
+
+    let mut lines = vec![];
+
+    if let Some(result) = result {
+        let status_icon = if result.errors.is_empty() {
+            "✓"
+        } else {
+            "✗"
+        };
+        let status_color = if result.errors.is_empty() {
+            theme::SUCCESS
+        } else {
+            theme::ERROR
+        };
+
+        lines.push(Line::from(vec![
+            Span::styled(status_icon, Style::default().fg(status_color)),
+            Span::raw(" "),
+            Span::styled(
+                if result.errors.is_empty() {
+                    "Import Successful"
+                } else {
+                    "Import Completed with Errors"
+                },
+                Style::default().fg(status_color),
+            ),
+        ]));
+
+        lines.push(Line::from(""));
+
+        lines.push(Line::from(vec![
+            Span::styled("Imported: ", Style::default().fg(theme::SUCCESS)),
+            Span::raw(format!("{}", result.imported_count)),
+        ]));
+
+        if result.skipped_count > 0 {
+            lines.push(Line::from(vec![
+                Span::styled("Skipped: ", Style::default().fg(theme::WARNING)),
+                Span::raw(format!("{}", result.skipped_count)),
+            ]));
+        }
+
+        if !result.errors.is_empty() {
+            lines.push(Line::from(""));
+            lines.push(Line::from(vec![Span::styled(
+                "Errors:",
+                Style::default()
+                    .fg(theme::ERROR)
+                    .add_modifier(Modifier::BOLD),
+            )]));
+
+            for error in result.errors.iter().take(5) {
+                lines.push(Line::from(vec![
+                    Span::raw(format!("  Row {}: ", error.row)),
+                    Span::styled(error.reason.clone(), Style::default().fg(theme::ERROR)),
+                ]));
+            }
+
+            if result.errors.len() > 5 {
+                lines.push(Line::from(vec![Span::raw(format!(
+                    "  ... and {} more errors",
+                    result.errors.len() - 5
+                ))]));
+            }
+        }
+    }
+
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![
+        Span::styled("↵ Close", Style::default().fg(theme::INFO)),
+        Span::raw(" | "),
+        Span::styled("Esc", Style::default().fg(theme::INFO)),
+    ]));
+
+    let paragraph = Paragraph::new(lines).block(block);
+    f.render_widget(paragraph, area);
 }
