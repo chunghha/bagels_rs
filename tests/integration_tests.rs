@@ -1,5 +1,5 @@
 use bagels_rs::db::Database;
-
+use bagels_rs::models::CategoryNature;
 use tempfile::TempDir;
 
 /// Test: Database initializes with all tables
@@ -25,7 +25,7 @@ fn test_account_crud() {
     db.init().unwrap();
 
     // Create
-    let id = db.create_account("Checking", "checking").unwrap();
+    let id = db.create_account("Checking", "checking", 0).unwrap();
     assert!(id > 0);
 
     // Retrieve
@@ -46,22 +46,26 @@ fn test_category_hierarchy() {
     db.init().unwrap();
 
     // Create parent category
-    let parent_id = db.create_category("Food", None).unwrap();
-    assert!(parent_id > 0);
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
+    assert!(cat1_id > 0);
 
     // Create child category
-    let child_id = db.create_category("Groceries", Some(parent_id)).unwrap();
+    let child_id = db
+        .create_category("Groceries", Some(cat1_id), CategoryNature::Want)
+        .unwrap();
     assert!(child_id > 0);
 
     // Retrieve all
     let categories = db.get_categories().unwrap();
     assert_eq!(categories.len(), 2);
 
-    let parent = categories.iter().find(|c| c.id == Some(parent_id)).unwrap();
+    let parent = categories.iter().find(|c| c.id == Some(cat1_id)).unwrap();
     assert_eq!(parent.parent_id, None);
 
     let child = categories.iter().find(|c| c.id == Some(child_id)).unwrap();
-    assert_eq!(child.parent_id, Some(parent_id));
+    assert_eq!(child.parent_id, Some(cat1_id));
 }
 
 /// Test: Can create and retrieve people
@@ -91,15 +95,18 @@ fn test_record_with_splits() {
     db.init().unwrap();
 
     // Setup
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let category_id = db.create_category("Food", None).unwrap();
-    let person_id = db.create_person("Alice").unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
+    let person_id = db.create_person("John Doe").unwrap();
+    let _acc_id = db.create_account("Cash", "checking", 0).unwrap();
 
     // Create record with split
     let split = bagels_rs::models::Split {
         id: None,
         record_id: 0, // Will be set by create_transaction
-        category_id: Some(category_id),
+        category_id: Some(cat1_id),
         account_id: Some(account_id),
         amount: 2500, // $25.00
         memo: Some("Lunch".to_string()),
@@ -130,7 +137,9 @@ fn test_budget_crud() {
     let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let category_id = db.create_category("Food", None).unwrap();
+    let category_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
 
     let budget_id = db
         .create_budget("Monthly groceries", Some(category_id), 50000, "monthly")
@@ -152,7 +161,7 @@ fn test_get_account_by_id() {
     let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let id = db.create_account("Savings", "savings").unwrap();
+    let id = db.create_account("Savings", "savings", 0).unwrap();
     let account = db.get_account(id).unwrap();
 
     assert!(account.is_some());
@@ -170,8 +179,8 @@ fn test_update_account() {
     let db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let id = db.create_account("Old Name", "checking").unwrap();
-    db.update_account(id, "New Name", false).unwrap();
+    let id = db.create_account("Old Name", "checking", 0).unwrap();
+    db.update_account(id, "New Name", false, 0).unwrap();
 
     let account = db.get_account(id).unwrap().unwrap();
     assert_eq!(account.name, "New Name");
@@ -187,8 +196,10 @@ fn test_get_records_by_date() {
     let mut db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let category_id = db.create_category("Food", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let category_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
 
     // Create split
     let split = bagels_rs::models::Split {
@@ -220,9 +231,13 @@ fn test_spending_by_category() {
     let mut db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let food_id = db.create_category("Food", None).unwrap();
-    let transport_id = db.create_category("Transport", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let food_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
+    let transport_id = db
+        .create_category("Transport", None, CategoryNature::Want)
+        .unwrap();
 
     // Add records with different categories
     let split1 = bagels_rs::models::Split {
@@ -251,7 +266,7 @@ fn test_spending_by_category() {
         .unwrap();
 
     let spending = db
-        .get_spending_by_category("2025-01-01", "2025-01-31")
+        .get_spending_by_category("2025-01-01", "2025-01-31", None)
         .unwrap();
     assert_eq!(spending.len(), 2);
 
@@ -357,8 +372,10 @@ fn test_get_records_by_note() {
     let mut db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let cat_id = db.create_category("Food", None).unwrap();
-    let acc_id = db.create_account("Cash", "checking").unwrap();
+    let cat_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
+    let acc_id = db.create_account("Cash", "checking", 0).unwrap();
 
     let split1 = bagels_rs::models::Split {
         id: None,
@@ -399,8 +416,10 @@ fn test_get_records_by_amount_range() {
     let mut db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let cat_id = db.create_category("Expenses", None).unwrap();
-    let acc_id = db.create_account("Card", "credit_card").unwrap();
+    let cat_id = db
+        .create_category("Expenses", None, CategoryNature::Want)
+        .unwrap();
+    let acc_id = db.create_account("Card", "credit_card", 0).unwrap();
 
     let split1 = bagels_rs::models::Split {
         id: None,
@@ -454,9 +473,13 @@ fn test_get_spending_by_category_aggregation() {
     db.init().unwrap();
 
     // Setup: Create categories and account
-    let food_cat = db.create_category("Food", None).unwrap();
-    let transport_cat = db.create_category("Transport", None).unwrap();
-    let account = db.create_account("Checking", "checking").unwrap();
+    let food_cat = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
+    let transport_cat = db
+        .create_category("Transport", None, CategoryNature::Want)
+        .unwrap();
+    let account = db.create_account("Checking", "checking", 0).unwrap();
 
     // Create transaction 1: Grocery: $25.00
     let split1 = bagels_rs::models::Split {
@@ -499,7 +522,7 @@ fn test_get_spending_by_category_aggregation() {
 
     // Get spending by category
     let spending = db
-        .get_spending_by_category("2025-12-01", "2025-12-31")
+        .get_spending_by_category("2025-12-01", "2025-12-31", None)
         .unwrap();
 
     // Should have 2 categories with aggregated amounts
@@ -530,8 +553,10 @@ fn test_get_monthly_trends() {
     db.init().unwrap();
 
     // Setup
-    let cat = db.create_category("Expenses", None).unwrap();
-    let account = db.create_account("Checking", "checking").unwrap();
+    let cat = db
+        .create_category("Expenses", None, CategoryNature::Want)
+        .unwrap();
+    let account = db.create_account("Checking", "checking", 0).unwrap();
 
     // December 2024: Two transactions totaling $35
     let split1 = bagels_rs::models::Split {
@@ -598,9 +623,13 @@ fn test_get_budget_comparison() {
     db.init().unwrap();
 
     // Setup
-    let food_cat = db.create_category("Food", None).unwrap();
-    let transport_cat = db.create_category("Transport", None).unwrap();
-    let account = db.create_account("Checking", "checking").unwrap();
+    let food_cat = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
+    let transport_cat = db
+        .create_category("Transport", None, CategoryNature::Want)
+        .unwrap();
+    let account = db.create_account("Checking", "checking", 0).unwrap();
 
     // Create budgets
     let food_budget = db
@@ -671,10 +700,16 @@ fn test_search_categories() {
     db.init().unwrap();
 
     // Create categories with varying names
-    db.create_category("Food & Dining", None).unwrap();
-    db.create_category("Food Delivery", None).unwrap();
-    db.create_category("Transportation", None).unwrap();
-    db.create_category("Travel & Lodging", None).unwrap();
+    let _ = db
+        .create_category("Food & Dining", None, CategoryNature::Want)
+        .unwrap();
+    let _ = db
+        .create_category("Food Delivery", None, CategoryNature::Want)
+        .unwrap();
+    db.create_category("Transportation", None, CategoryNature::Want)
+        .unwrap();
+    db.create_category("Travel & Lodging", None, CategoryNature::Want)
+        .unwrap();
 
     // Search for "Food" - should return first two
     let food_results = db.search_categories("Food", 10).unwrap();
@@ -692,7 +727,8 @@ fn test_search_categories() {
     assert_eq!(empty_results.len(), 0);
 
     // Search respects limit
-    db.create_category("Food Prep", None).unwrap();
+    db.create_category("Food Prep", None, CategoryNature::Want)
+        .unwrap();
     let limited = db.search_categories("Food", 2).unwrap();
     assert_eq!(limited.len(), 2);
 }
@@ -707,11 +743,13 @@ fn test_search_accounts() {
     db.init().unwrap();
 
     // Create accounts with varying names
-    db.create_account("Checking Account", "checking").unwrap();
-    db.create_account("Savings Account", "savings").unwrap();
-    db.create_account("Credit Card Chase", "credit_card")
+    let _ = db
+        .create_account("Checking Account", "checking", 0)
         .unwrap();
-    db.create_account("Credit Card Amex", "credit_card")
+    let _ = db.create_account("Savings Account", "savings", 0).unwrap();
+    db.create_account("Credit Card Chase", "credit_card", 0)
+        .unwrap();
+    db.create_account("Credit Card Amex", "credit_card", 0)
         .unwrap();
 
     // Search for "Credit" - should return both credit cards
@@ -820,7 +858,7 @@ fn test_app_validate_account_name_required() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Empty name should fail
-    let result = app.validate_and_create_account("");
+    let result = app.validate_and_create_account("", 0);
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("required"));
 }
@@ -838,7 +876,7 @@ fn test_app_validate_account_name_too_long() {
 
     // Name > 50 chars should fail
     let long_name = "a".repeat(51);
-    let result = app.validate_and_create_account(&long_name);
+    let result = app.validate_and_create_account(&long_name, 0);
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("50 characters"));
 }
@@ -855,7 +893,7 @@ fn test_app_validate_account_valid() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Valid name should succeed
-    let result = app.validate_and_create_account("Checking");
+    let result = app.validate_and_create_account("Checking", 0);
     assert!(result.is_ok());
 
     // Verify account was created
@@ -876,7 +914,7 @@ fn test_app_validate_category_name_required() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Empty name should fail
-    let result = app.validate_and_create_category("", None);
+    let result = app.validate_and_create_category("", CategoryNature::Want, None);
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("required"));
 }
@@ -893,7 +931,7 @@ fn test_app_validate_category_valid() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Valid name should succeed
-    let result = app.validate_and_create_category("Food", None);
+    let result = app.validate_and_create_category("Food", CategoryNature::Want, None);
     assert!(result.is_ok());
 
     // Verify category was created
@@ -1049,8 +1087,11 @@ fn test_app_validate_record_valid() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Create account and category first
-    let account_id = app.db.create_account("Checking", "checking").unwrap();
-    let category_id = app.db.create_category("Food", None).unwrap();
+    let account_id = app.db.create_account("Checking", "checking", 0).unwrap();
+    let category_id = app
+        .db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
 
     // Valid record should succeed
     let result =
@@ -1113,7 +1154,10 @@ fn test_app_validate_budget_valid() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Create category first
-    let category_id = app.db.create_category("Food", None).unwrap();
+    let category_id = app
+        .db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
 
     // Valid budget should succeed
     let result = app.validate_and_create_budget("Food Budget", category_id, "500.00", "monthly");
@@ -1219,8 +1263,10 @@ fn test_dashboard_data_structure() {
     assert!(app.dashboard_data.is_none());
 
     // Create some test data
-    app.db.create_account("Checking", "checking").unwrap();
-    app.db.create_category("Food", None).unwrap();
+    app.db.create_account("Checking", "checking", 0).unwrap();
+    app.db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     app.db
         .create_transaction(
             "2025-12-16",
@@ -1262,8 +1308,10 @@ fn test_dashboard_monthly_summary() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Create test data
-    app.db.create_account("Checking", "checking").unwrap();
-    app.db.create_category("Food", None).unwrap();
+    app.db.create_account("Checking", "checking", 0).unwrap();
+    app.db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
 
     // Add 3 transactions
     for i in 0..3 {
@@ -1305,9 +1353,13 @@ fn test_dashboard_top_categories() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Create test categories
-    app.db.create_account("Checking", "checking").unwrap();
-    app.db.create_category("Food", None).unwrap();
-    app.db.create_category("Transport", None).unwrap();
+    app.db.create_account("Checking", "checking", 0).unwrap();
+    app.db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
+    app.db
+        .create_category("Transport", None, CategoryNature::Want)
+        .unwrap();
 
     // Add transactions to different categories
     app.db
@@ -1371,8 +1423,10 @@ fn test_dashboard_recent_transactions() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Create test data
-    app.db.create_account("Checking", "checking").unwrap();
-    app.db.create_category("Food", None).unwrap();
+    app.db.create_account("Checking", "checking", 0).unwrap();
+    app.db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
 
     // Add 10 transactions
     for i in 0..10 {
@@ -1413,8 +1467,10 @@ fn test_dashboard_refresh() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Create initial data
-    app.db.create_account("Checking", "checking").unwrap();
-    app.db.create_category("Food", None).unwrap();
+    app.db.create_account("Checking", "checking", 0).unwrap();
+    app.db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     app.db
         .create_transaction(
             "2025-12-16",
@@ -1574,7 +1630,9 @@ fn test_auto_search_minimum_length() {
     let mut app = bagels_rs::app::App::new(db);
 
     // Create a category to search for
-    app.db.create_category("Groceries", None).unwrap();
+    app.db
+        .create_category("Groceries", None, CategoryNature::Want)
+        .unwrap();
 
     // Set up for search: editing mode, category modal, and move timer forward
     app.input_mode = bagels_rs::app::InputMode::Editing;

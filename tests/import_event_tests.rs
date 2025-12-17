@@ -1,5 +1,6 @@
 use bagels_rs::app::App;
 use bagels_rs::db::Database;
+use bagels_rs::models::CategoryNature;
 use std::fs;
 use tempfile::TempDir;
 
@@ -10,12 +11,14 @@ fn setup_test_db() -> (Database, TempDir) {
     db.init().unwrap();
 
     // Create some test accounts for import
-    db.create_account("Checking", "checking").unwrap();
-    db.create_account("Credit Card", "credit_card").unwrap();
+    db.create_account("Checking", "checking", 0).unwrap();
+    db.create_account("Credit Card", "credit_card", 0).unwrap();
 
     // Create test categories
-    db.create_category("Groceries", None).unwrap();
-    db.create_category("Utilities", None).unwrap();
+    db.create_category("Groceries", None, CategoryNature::Want)
+        .unwrap();
+    db.create_category("Utilities", None, CategoryNature::Want)
+        .unwrap();
 
     (db, temp_dir)
 }
@@ -176,7 +179,13 @@ fn test_load_import_preview_detects_duplicates() {
     let result = app.load_import_preview();
 
     assert!(result.is_ok());
-    assert!(!app.import_state.as_ref().unwrap().duplicate_indices.is_empty());
+    assert!(
+        !app.import_state
+            .as_ref()
+            .unwrap()
+            .duplicate_indices
+            .is_empty()
+    );
 }
 
 #[test]

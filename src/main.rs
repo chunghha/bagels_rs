@@ -313,7 +313,7 @@ fn load_accounts(db: &mut Database) -> Result<(), Box<dyn Error>> {
     let json = std::fs::read_to_string("test-data/accounts.json")?;
     let accounts: Vec<Account> = serde_json::from_str(&json)?;
     for account in accounts {
-        db.create_account(&account.name, &account.type_)?;
+        db.create_account(&account.name, &account.type_, account.initial_balance)?;
     }
     Ok(())
 }
@@ -322,7 +322,7 @@ fn load_categories(db: &mut Database) -> Result<(), Box<dyn Error>> {
     let json = std::fs::read_to_string("test-data/categories.json")?;
     let categories: Vec<Category> = serde_json::from_str(&json)?;
     for category in categories {
-        db.create_category(&category.name, category.parent_id)?;
+        db.create_category(&category.name, category.parent_id, category.nature.clone())?;
     }
     Ok(())
 }

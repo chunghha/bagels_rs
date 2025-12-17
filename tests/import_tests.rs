@@ -1,5 +1,6 @@
 use bagels_rs::app::App;
 use bagels_rs::db::Database;
+use bagels_rs::models::CategoryNature;
 use bagels_rs::models::ImportRecord;
 
 /// Helper to create test app with temp database
@@ -349,7 +350,10 @@ fn test_find_duplicate_exact_match() {
     let mut app = create_test_app();
 
     // Create account
-    let account_id = app.db_mut().create_account("Checking", "checking").unwrap();
+    let account_id = app
+        .db_mut()
+        .create_account("Checking", "checking", 0)
+        .unwrap();
 
     // Create initial record
     let split1 = bagels_rs::models::Split {
@@ -403,8 +407,14 @@ fn test_find_duplicate_different_account() {
     let mut app = create_test_app();
 
     // Create two accounts
-    let account1 = app.db_mut().create_account("Checking", "checking").unwrap();
-    let _account2 = app.db_mut().create_account("Savings", "savings").unwrap();
+    let account1 = app
+        .db_mut()
+        .create_account("Checking", "checking", 0)
+        .unwrap();
+    let _account2 = app
+        .db_mut()
+        .create_account("Savings", "savings", 0)
+        .unwrap();
 
     // Create record in first account
     let split1 = bagels_rs::models::Split {
@@ -444,7 +454,9 @@ fn test_bulk_import_single_record() {
     let mut app = create_test_app();
 
     // Create account first
-    app.db_mut().create_account("Checking", "checking").unwrap();
+    app.db_mut()
+        .create_account("Checking", "checking", 0)
+        .unwrap();
 
     let records = vec![ImportRecord {
         date: "2025-01-15".to_string(),
@@ -469,7 +481,9 @@ fn test_bulk_import_multiple_records() {
     let mut app = create_test_app();
 
     // Create accounts
-    app.db_mut().create_account("Checking", "checking").unwrap();
+    app.db_mut()
+        .create_account("Checking", "checking", 0)
+        .unwrap();
 
     let records = vec![
         ImportRecord {
@@ -521,8 +535,12 @@ fn test_bulk_import_with_category() {
     let mut app = create_test_app();
 
     // Create account and category
-    app.db_mut().create_account("Checking", "checking").unwrap();
-    app.db_mut().create_category("Salary", None).unwrap();
+    app.db_mut()
+        .create_account("Checking", "checking", 0)
+        .unwrap();
+    app.db_mut()
+        .create_category("Salary", None, CategoryNature::Income)
+        .unwrap();
 
     let records = vec![ImportRecord {
         date: "2025-01-15".to_string(),

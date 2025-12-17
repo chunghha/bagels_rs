@@ -1,5 +1,6 @@
 use bagels_rs::app::App;
 use bagels_rs::db::Database;
+use bagels_rs::models::CategoryNature;
 use tempfile::TempDir;
 
 /// Test: App initializes with default insights sub-tab
@@ -71,8 +72,10 @@ fn test_app_refresh_spending_data() {
     db.init().unwrap();
 
     // Create test data
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let cat1_id = db.create_category("Food", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     let person_id = db.create_person("Grocery Store").unwrap();
 
     let split = bagels_rs::models::Split {
@@ -132,8 +135,10 @@ fn test_spending_data_display_formatting() {
     db.init().unwrap();
 
     // Create test data
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let cat1_id = db.create_category("Food", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     let person_id = db.create_person("Grocery Store").unwrap();
 
     let split = bagels_rs::models::Split {
@@ -179,8 +184,10 @@ fn test_app_refresh_trend_data() {
     db.init().unwrap();
 
     // Create test data across multiple months
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let cat1_id = db.create_category("Food", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     let person_id = db.create_person("Grocery Store").unwrap();
 
     // November transaction
@@ -246,8 +253,10 @@ fn test_trend_data_transaction_counts() {
     let mut db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let cat1_id = db.create_category("Food", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     let person_id = db.create_person("Store").unwrap();
 
     // Create 3 transactions in December
@@ -296,8 +305,10 @@ fn test_trend_data_statistics() {
     let mut db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let cat1_id = db.create_category("Food", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     let person_id = db.create_person("Store").unwrap();
 
     // Create transactions in 3 months with increasing amounts
@@ -353,8 +364,10 @@ fn test_app_refresh_budget_data() {
     db.init().unwrap();
 
     // Create test data
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let cat1_id = db.create_category("Food", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     let person_id = db.create_person("Store").unwrap();
 
     // Create budget for Food category: $100/month
@@ -401,8 +414,10 @@ fn test_budget_comparison_percentage() {
     let mut db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let cat1_id = db.create_category("Food", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     let person_id = db.create_person("Store").unwrap();
 
     // Create budget: $100/month
@@ -445,8 +460,10 @@ fn test_budget_comparison_overspending() {
     let mut db = Database::new(&db_path).unwrap();
     db.init().unwrap();
 
-    let account_id = db.create_account("Checking", "checking").unwrap();
-    let cat1_id = db.create_category("Food", None).unwrap();
+    let account_id = db.create_account("Checking", "checking", 0).unwrap();
+    let cat1_id = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
     let person_id = db.create_person("Store").unwrap();
 
     // Create budget: $100/month
@@ -489,9 +506,15 @@ fn test_app_search_categories() {
     db.init().unwrap();
 
     // Create test categories
-    let _ = db.create_category("Food & Groceries", None).unwrap();
-    let _ = db.create_category("Utilities", None).unwrap();
-    let _ = db.create_category("Food Court", None).unwrap();
+    let _ = db
+        .create_category("Food & Groceries", None, CategoryNature::Want)
+        .unwrap();
+    let _ = db
+        .create_category("Utilities", None, CategoryNature::Want)
+        .unwrap();
+    let _ = db
+        .create_category("Food Court", None, CategoryNature::Want)
+        .unwrap();
 
     let app = App::new(db);
 
@@ -517,9 +540,11 @@ fn test_app_search_accounts() {
     db.init().unwrap();
 
     // Create test accounts
-    let _acc1_id = db.create_account("Checking Account", "checking").unwrap();
-    let _acc2_id = db.create_account("Savings Account", "savings").unwrap();
-    let _acc3_id = db.create_account("Credit Card", "credit").unwrap();
+    let _acc1_id = db
+        .create_account("Checking Account", "checking", 0)
+        .unwrap();
+    let _acc2_id = db.create_account("Savings Account", "savings", 0).unwrap();
+    let _acc3_id = db.create_account("Credit Card", "credit", 0).unwrap();
 
     let app = App::new(db);
 
@@ -578,7 +603,9 @@ fn test_app_search_respects_limit() {
 
     // Create 5 categories with similar names
     for i in 1..=5 {
-        let _ = db.create_category(&format!("Category {}", i), None);
+        let _ = db
+            .create_category(&format!("Category {}", i), None, CategoryNature::Want)
+            .unwrap();
     }
 
     let app = App::new(db);
@@ -609,9 +636,15 @@ fn test_app_perform_category_search() {
     db.init().unwrap();
 
     // Create test categories
-    let _ = db.create_category("Food & Groceries", None).unwrap();
-    let _ = db.create_category("Utilities", None).unwrap();
-    let _ = db.create_category("Food Court", None).unwrap();
+    let _ = db
+        .create_category("Food & Groceries", None, CategoryNature::Want)
+        .unwrap();
+    let _ = db
+        .create_category("Utilities", None, CategoryNature::Want)
+        .unwrap();
+    let _ = db
+        .create_category("Food Court", None, CategoryNature::Want)
+        .unwrap();
 
     let mut app = App::new(db);
 
@@ -646,9 +679,11 @@ fn test_app_perform_account_search() {
     db.init().unwrap();
 
     // Create test accounts
-    let _ = db.create_account("Checking Account", "checking").unwrap();
-    let _ = db.create_account("Savings Account", "savings").unwrap();
-    let _ = db.create_account("Credit Card", "credit").unwrap();
+    let _ = db
+        .create_account("Checking Account", "checking", 0)
+        .unwrap();
+    let _ = db.create_account("Savings Account", "savings", 0).unwrap();
+    let _ = db.create_account("Credit Card", "credit", 0).unwrap();
 
     let mut app = App::new(db);
 
@@ -679,8 +714,12 @@ fn test_app_clear_search_results() {
     db.init().unwrap();
 
     // Create test categories
-    let _ = db.create_category("Food", None).unwrap();
-    let _ = db.create_category("Transport", None).unwrap();
+    let _ = db
+        .create_category("Food", None, CategoryNature::Want)
+        .unwrap();
+    let _ = db
+        .create_category("Transport", None, CategoryNature::Want)
+        .unwrap();
 
     let mut app = App::new(db);
 

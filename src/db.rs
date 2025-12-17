@@ -27,7 +27,8 @@ impl Database {
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
                 type TEXT NOT NULL,
-                active BOOLEAN NOT NULL DEFAULT 1
+                active BOOLEAN NOT NULL DEFAULT 1,
+                initial_balance INTEGER NOT NULL DEFAULT 0
             )",
             [],
         )?;
@@ -38,10 +39,22 @@ impl Database {
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
                 parent_id INTEGER,
+                nature TEXT NOT NULL DEFAULT 'Want',
                 FOREIGN KEY(parent_id) REFERENCES categories(id)
             )",
             [],
         )?;
+
+        // Migrations for existing databases
+        let _ = self.conn.execute(
+            "ALTER TABLE accounts ADD COLUMN initial_balance INTEGER NOT NULL DEFAULT 0",
+            [],
+        ); // Ignore error if column already exists
+
+        let _ = self.conn.execute(
+            "ALTER TABLE categories ADD COLUMN nature TEXT NOT NULL DEFAULT 'Want'",
+            [],
+        ); // Ignore error if column already exists
 
         // People
         self.conn.execute(
@@ -109,10 +122,10 @@ impl Database {
     }
 
     // Accounts
-    pub fn create_account(&self, name: &str, type_: &str) -> Result<i64> {
+    pub fn create_account(&self, name: &str, type_: &str, initial_balance: i64) -> Result<i64> {
         self.conn.execute(
-            "INSERT INTO accounts (name, type) VALUES (?1, ?2)",
-            (name, type_),
+            "INSERT INTO accounts (name, type, initial_balance) VALUES (?1, ?2, ?3)",
+            (name, type_, initial_balance),
         )?;
         Ok(self.conn.last_insert_rowid())
     }
@@ -120,13 +133,14 @@ impl Database {
     pub fn get_accounts(&self) -> Result<Vec<crate::models::Account>> {
         let mut stmt = self
             .conn
-            .prepare("SELECT id, name, type, active FROM accounts")?;
+            .prepare("SELECT id, name, type, active, initial_balance FROM accounts")?;
         let account_iter = stmt.query_map([], |row| {
             Ok(crate::models::Account {
                 id: Some(row.get(0)?),
                 name: row.get(1)?,
                 type_: row.get(2)?,
                 active: row.get(3)?,
+                initial_balance: row.get(4)?,
             })
         })?;
 
@@ -138,10 +152,15 @@ impl Database {
     }
 
     // Categories
-    pub fn create_category(&self, name: &str, parent_id: Option<i64>) -> Result<i64> {
+    pub fn create_category(
+        &self,
+        name: &str,
+        parent_id: Option<i64>,
+        nature: crate::models::CategoryNature,
+    ) -> Result<i64> {
         self.conn.execute(
-            "INSERT INTO categories (name, parent_id) VALUES (?1, ?2)",
-            (name, parent_id),
+            "INSERT INTO categories (name, parent_id, nature) VALUES (?1, ?2, ?3)",
+            (name, parent_id, nature.as_str()),
         )?;
         Ok(self.conn.last_insert_rowid())
     }
@@ -149,12 +168,16 @@ impl Database {
     pub fn get_categories(&self) -> Result<Vec<crate::models::Category>> {
         let mut stmt = self
             .conn
-            .prepare("SELECT id, name, parent_id FROM categories")?;
+            .prepare("SELECT id, name, parent_id, nature FROM categories")?;
         let cat_iter = stmt.query_map([], |row| {
+            let nature_str: String = row.get(3)?;
             Ok(crate::models::Category {
                 id: Some(row.get(0)?),
                 name: row.get(1)?,
                 parent_id: row.get(2)?,
+                nature: nature_str
+                    .parse()
+                    .unwrap_or(crate::models::CategoryNature::Want),
             })
         })?;
 
@@ -247,15 +270,14 @@ impl Database {
         })?;
 
         let mut results = Vec::new();
+        let mut split_stmt = self.conn.prepare(
+            "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id 
+             FROM splits WHERE record_id = ?1",
+        )?;
+
         for record_res in record_iter {
             let record = record_res?;
             let record_id = record.id.unwrap();
-
-            // Fetch splits for this record
-            let mut split_stmt = self.conn.prepare(
-                "SELECT id, record_id, category_id, account_id, amount, memo, transfer_related_record_id 
-                 FROM splits WHERE record_id = ?1",
-            )?;
 
             let split_iter = split_stmt.query_map([record_id], |row| {
                 Ok(crate::models::Split {
@@ -320,15 +342,16 @@ impl Database {
 
     /// Get a single account by ID
     pub fn get_account(&self, id: i64) -> Result<Option<crate::models::Account>> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT id, name, type, active FROM accounts WHERE id = ?1")?;
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, type, active, initial_balance FROM accounts WHERE id = ?1",
+        )?;
         let account = stmt.query_row([id], |row| {
             Ok(crate::models::Account {
                 id: Some(row.get(0)?),
                 name: row.get(1)?,
                 type_: row.get(2)?,
                 active: row.get(3)?,
+                initial_balance: row.get(4)?,
             })
         });
 
@@ -343,12 +366,16 @@ impl Database {
     pub fn get_category(&self, id: i64) -> Result<Option<crate::models::Category>> {
         let mut stmt = self
             .conn
-            .prepare("SELECT id, name, parent_id FROM categories WHERE id = ?1")?;
+            .prepare("SELECT id, name, parent_id, nature FROM categories WHERE id = ?1")?;
         let category = stmt.query_row([id], |row| {
+            let nature_str: String = row.get(3)?;
             Ok(crate::models::Category {
                 id: Some(row.get(0)?),
                 name: row.get(1)?,
                 parent_id: row.get(2)?,
+                nature: nature_str
+                    .parse()
+                    .unwrap_or(crate::models::CategoryNature::Want),
             })
         });
 
@@ -429,19 +456,31 @@ impl Database {
     }
 
     /// Update an account
-    pub fn update_account(&self, id: i64, name: &str, active: bool) -> Result<()> {
+    pub fn update_account(
+        &self,
+        id: i64,
+        name: &str,
+        active: bool,
+        initial_balance: i64,
+    ) -> Result<()> {
         self.conn.execute(
-            "UPDATE accounts SET name = ?1, active = ?2 WHERE id = ?3",
-            params![name, active, id],
+            "UPDATE accounts SET name = ?1, active = ?2, initial_balance = ?3 WHERE id = ?4",
+            params![name, active, initial_balance, id],
         )?;
         Ok(())
     }
 
     /// Update a category
-    pub fn update_category(&self, id: i64, name: &str, parent_id: Option<i64>) -> Result<()> {
+    pub fn update_category(
+        &self,
+        id: i64,
+        name: &str,
+        parent_id: Option<i64>,
+        nature: crate::models::CategoryNature,
+    ) -> Result<()> {
         self.conn.execute(
-            "UPDATE categories SET name = ?1, parent_id = ?2 WHERE id = ?3",
-            params![name, parent_id, id],
+            "UPDATE categories SET name = ?1, parent_id = ?2, nature = ?3 WHERE id = ?4",
+            params![name, parent_id, nature.as_str(), id],
         )?;
         Ok(())
     }
@@ -596,22 +635,31 @@ impl Database {
         Ok(results)
     }
 
-    /// Get total spending by category
+    /// Get total spending by category, optionally filtering by nature
     pub fn get_spending_by_category(
         &self,
         start_date: &str,
         end_date: &str,
+        nature_filter: Option<crate::models::CategoryNature>,
     ) -> Result<Vec<crate::models::CategorySpending>> {
-        let mut stmt = self.conn.prepare(
+        let mut sql = String::from(
             "SELECT s.category_id, COALESCE(c.name, 'Uncategorized'), SUM(ABS(s.amount)) as total
              FROM splits s
              LEFT JOIN categories c ON s.category_id = c.id
              LEFT JOIN records r ON s.record_id = r.id
-             WHERE r.date >= ?1 AND r.date <= ?2
-             GROUP BY s.category_id
-             ORDER BY total DESC",
-        )?;
+             WHERE r.date >= ?1 AND r.date <= ?2",
+        );
 
+        if let Some(nature) = &nature_filter {
+            sql.push_str(&format!(" AND c.nature = '{}'", nature.as_str()));
+        } else {
+            // Default to excluding Income for "spending" views if no filter provided
+            sql.push_str(" AND (c.nature IS NULL OR c.nature != 'Income')");
+        }
+
+        sql.push_str(" GROUP BY s.category_id ORDER BY total DESC");
+
+        let mut stmt = self.conn.prepare(&sql)?;
         let iter = stmt.query_map(params![start_date, end_date], |row| {
             Ok(crate::models::CategorySpending {
                 category_id: row.get(0)?,
@@ -627,6 +675,68 @@ impl Database {
         Ok(results)
     }
 
+    /// Get total amount for a period, optionally filtering by nature
+    pub fn get_period_total(
+        &self,
+        start_date: &str,
+        end_date: &str,
+        nature_filter: Option<crate::models::CategoryNature>,
+    ) -> Result<i64> {
+        let mut sql = String::from(
+            "SELECT SUM(ABS(s.amount))
+             FROM splits s
+             LEFT JOIN categories c ON s.category_id = c.id
+             LEFT JOIN records r ON s.record_id = r.id
+             WHERE r.date >= ?1 AND r.date <= ?2",
+        );
+
+        if let Some(nature) = &nature_filter {
+            sql.push_str(&format!(" AND c.nature = '{}'", nature.as_str()));
+        }
+
+        let mut stmt = self.conn.prepare(&sql)?;
+        let total: Option<i64> = stmt.query_row(params![start_date, end_date], |row| row.get(0))?;
+        Ok(total.unwrap_or(0))
+    }
+
+    /// Get cumulative daily spending for a given month (YYYY-MM)
+    pub fn get_daily_spending(&self, month: &str) -> Result<Vec<(u32, i64)>> {
+        // We want to sum all spending up to each day of the month
+        let mut stmt = self.conn.prepare(
+            "SELECT CAST(SUBSTR(r.date, 9, 2) AS INTEGER) as day, SUM(ABS(s.amount))
+             FROM splits s
+             JOIN records r ON s.record_id = r.id
+             LEFT JOIN categories c ON s.category_id = c.id
+             WHERE SUBSTR(r.date, 1, 7) = ?1
+             AND (c.nature IS NULL OR c.nature != 'Income')
+             GROUP BY day
+             ORDER BY day ASC",
+        )?;
+
+        let iter = stmt.query_map([month], |row| {
+            Ok((row.get::<_, u32>(0)?, row.get::<_, i64>(1)?))
+        })?;
+
+        let mut daily_totals = std::collections::HashMap::new();
+        for item in iter {
+            let (day, amount) = item?;
+            daily_totals.insert(day, amount);
+        }
+
+        let mut cumulative = Vec::new();
+        let mut current_total = 0;
+
+        // Get number of days in the month (simplified: max 31)
+        for day in 1..=31 {
+            if let Some(total) = daily_totals.get(&day) {
+                current_total += total;
+            }
+            cumulative.push((day, current_total));
+        }
+
+        Ok(cumulative)
+    }
+
     /// Get monthly spending trends
     pub fn get_monthly_trends(&self) -> Result<Vec<crate::models::TrendData>> {
         let mut stmt = self.conn.prepare(
@@ -636,6 +746,8 @@ impl Database {
                 COUNT(DISTINCT r.id) as transaction_count
              FROM splits s
              JOIN records r ON s.record_id = r.id
+             LEFT JOIN categories c ON s.category_id = c.id
+             WHERE (c.nature IS NULL OR c.nature != 'Income')
              GROUP BY SUBSTR(r.date, 1, 7)
              ORDER BY SUBSTR(r.date, 1, 7) DESC",
         )?;
@@ -645,12 +757,18 @@ impl Database {
                 period: row.get(0)?,
                 total_spending: row.get(1)?,
                 transaction_count: row.get(2)?,
+                daily_spending: Vec::new(), // Populated below
             })
         })?;
 
         let mut results = Vec::new();
         for item in iter {
-            results.push(item?);
+            let mut trend = item?;
+            // Fetch daily spending for this trend's month
+            if let Ok(daily) = self.get_daily_spending(&trend.period) {
+                trend.daily_spending = daily;
+            }
+            results.push(trend);
         }
         Ok(results)
     }
@@ -708,17 +826,21 @@ impl Database {
     ) -> Result<Vec<crate::models::Category>> {
         let pattern = format!("%{}%", search);
         let mut stmt = self.conn.prepare(
-            "SELECT id, name, parent_id FROM categories 
+            "SELECT id, name, parent_id, nature FROM categories 
              WHERE LOWER(name) LIKE LOWER(?1)
              ORDER BY name ASC
              LIMIT ?2",
         )?;
 
         let iter = stmt.query_map(params![pattern, limit], |row| {
+            let nature_str: String = row.get(3)?;
             Ok(crate::models::Category {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 parent_id: row.get(2)?,
+                nature: nature_str
+                    .parse()
+                    .unwrap_or(crate::models::CategoryNature::Want),
             })
         })?;
 
@@ -737,7 +859,7 @@ impl Database {
     ) -> Result<Vec<crate::models::Account>> {
         let pattern = format!("%{}%", search);
         let mut stmt = self.conn.prepare(
-            "SELECT id, name, type, active FROM accounts 
+            "SELECT id, name, type, active, initial_balance FROM accounts 
              WHERE LOWER(name) LIKE LOWER(?1)
              ORDER BY name ASC
              LIMIT ?2",
@@ -749,6 +871,7 @@ impl Database {
                 name: row.get(1)?,
                 type_: row.get(2)?,
                 active: row.get(3)?,
+                initial_balance: row.get(4)?,
             })
         })?;
 

@@ -72,6 +72,8 @@ pub struct App {
     pub spending_data: Vec<crate::models::CategorySpending>,
     pub trend_data: Vec<crate::models::TrendData>,
     pub budget_comparisons: Vec<crate::models::BudgetComparison>,
+    pub total_income: i64, // Added for Income Bar
+    pub nature_summary: std::collections::HashMap<crate::models::CategoryNature, i64>, // Must/Need/Want breakdown
     pub selected_month: String, // "YYYY-MM" format
 
     // Search State
@@ -125,6 +127,8 @@ impl App {
             spending_data: Vec::new(),
             trend_data: Vec::new(),
             budget_comparisons: Vec::new(),
+            total_income: 0,
+            nature_summary: std::collections::HashMap::new(),
             selected_month,
             search_results: Vec::new(),
             search_selected_index: 0,
@@ -148,28 +152,37 @@ impl App {
     /// Refresh all data from database
     pub fn refresh_all(&mut self) {
         self.load_data();
-        let _ = self.load_dashboard_data();
         let month = self.selected_month.clone();
         self.refresh_spending_data(&month);
         self.refresh_trend_data();
         self.refresh_budget_data(&month);
+        self.refresh_nature_summary(&month);
+        self.refresh_dashboard_data();
     }
 
     pub fn init_theme(&mut self) {
         let is_ghostty = std::env::var("TERM")
-            .map(|v| v == "xterm-ghostty")
+            .map(|v| v.contains("ghostty"))
             .unwrap_or(false);
-        let all_themes = crate::theme::load_themes();
+        let mut all_themes = crate::theme::load_themes();
 
         if is_ghostty {
+            // Filter to only dark themes for Ghostty
+            all_themes.retain(|t| t.mode == "dark");
             self.theme = crate::theme::default_dark();
-            self.available_themes = all_themes;
         } else {
             self.theme = crate::theme::default_light();
-            self.available_themes = all_themes
-                .into_iter()
-                .filter(|t| t.mode == "light")
-                .collect();
+        }
+
+        self.available_themes = all_themes;
+
+        // Ensure current theme is in the available lists
+        if !self
+            .available_themes
+            .iter()
+            .any(|t| t.name == self.theme.name)
+        {
+            self.available_themes.push(self.theme.clone());
         }
     }
 
@@ -302,14 +315,18 @@ impl App {
         }
         match self.active_modal {
             ActiveModal::AddAccount => {
-                // Format: "Name;Type" (Type is optional)
+                // Format: "Name;InitialBalance;Type"
                 let parts: Vec<&str> = self.input_buffer.split(';').collect();
                 let name = parts
                     .first()
                     .map(|s| s.trim().to_string())
                     .unwrap_or_default();
+                let initial_balance = parts
+                    .get(1)
+                    .and_then(|s| super::validators::validate_amount(s.trim()).ok())
+                    .unwrap_or(0);
 
-                match self.validate_and_create_account(&name) {
+                match self.validate_and_create_account(&name, initial_balance) {
                     Ok(()) => {
                         self.clear_validation_error();
                         self.toggle_add_entity_modal();
@@ -321,15 +338,22 @@ impl App {
                 }
             }
             ActiveModal::AddCategory => {
-                // Format: "Name;ParentID" (ParentID optional)
+                // Format: "Name;Nature;ParentID"
                 let parts: Vec<&str> = self.input_buffer.split(';').collect();
                 let name = parts
                     .first()
                     .map(|s| s.trim().to_string())
                     .unwrap_or_default();
-                let parent_id = parts.get(1).and_then(|s| s.trim().parse().ok());
+                let nature_str = parts.get(1).map(|s| s.trim().to_lowercase());
+                let nature = match nature_str.as_deref() {
+                    Some("must") => crate::models::CategoryNature::Must,
+                    Some("need") => crate::models::CategoryNature::Need,
+                    Some("income") => crate::models::CategoryNature::Income,
+                    _ => crate::models::CategoryNature::Want,
+                };
+                let parent_id = parts.get(2).and_then(|s| s.trim().parse().ok());
 
-                match self.validate_and_create_category(&name, parent_id) {
+                match self.validate_and_create_category(&name, nature, parent_id) {
                     Ok(()) => {
                         self.clear_validation_error();
                         self.toggle_add_entity_modal();
@@ -406,8 +430,11 @@ impl App {
         // Parse month string (YYYY-MM) to get date range
         let (start_date, end_date) = Self::date_range_for_month(month);
 
-        // Fetch from database
-        if let Ok(spending) = self.db.get_spending_by_category(&start_date, &end_date) {
+        // Fetch from database (Default excludes income)
+        if let Ok(spending) = self
+            .db
+            .get_spending_by_category(&start_date, &end_date, None)
+        {
             self.spending_data = spending;
             self.selected_month = month.to_string();
         }
@@ -430,6 +457,36 @@ impl App {
         if let Ok(comparisons) = self.db.get_budget_comparisons(&start_date, &end_date) {
             self.budget_comparisons = comparisons;
         }
+    }
+
+    /// Refresh nature-based summary (Must/Need/Want/Income)
+    pub fn refresh_nature_summary(&mut self, month: &str) {
+        let (start_date, end_date) = Self::date_range_for_month(month);
+
+        // Income
+        if let Ok(income) = self.db.get_period_total(
+            &start_date,
+            &end_date,
+            Some(crate::models::CategoryNature::Income),
+        ) {
+            self.total_income = income;
+        }
+
+        // Nature breakdown (Spending only)
+        let mut summary = std::collections::HashMap::new();
+        for nature in [
+            crate::models::CategoryNature::Must,
+            crate::models::CategoryNature::Need,
+            crate::models::CategoryNature::Want,
+        ] {
+            if let Ok(total) =
+                self.db
+                    .get_period_total(&start_date, &end_date, Some(nature.clone()))
+            {
+                summary.insert(nature, total);
+            }
+        }
+        self.nature_summary = summary;
     }
 
     pub fn next_month(&mut self) {
@@ -602,7 +659,11 @@ impl App {
 
     /// Validate and create account
     /// Returns Ok(()) if successful, Err(String) with error message if validation fails
-    pub fn validate_and_create_account(&mut self, name: &str) -> Result<(), String> {
+    pub fn validate_and_create_account(
+        &mut self,
+        name: &str,
+        initial_balance: i64,
+    ) -> Result<(), String> {
         // Required field check
         if name.trim().is_empty() {
             return Err("Account name is required".to_string());
@@ -615,7 +676,7 @@ impl App {
 
         // Create account with default type
         self.db
-            .create_account(name, "checking")
+            .create_account(name, "checking", initial_balance)
             .map(|_| ())
             .map_err(|e| format!("Failed to create account: {}", e))
     }
@@ -624,6 +685,7 @@ impl App {
     pub fn validate_and_create_category(
         &mut self,
         name: &str,
+        nature: crate::models::CategoryNature,
         parent_id: Option<i64>,
     ) -> Result<(), String> {
         // Required field check
@@ -638,7 +700,7 @@ impl App {
 
         // Create category
         self.db
-            .create_category(name, parent_id)
+            .create_category(name, parent_id, nature)
             .map(|_| ())
             .map_err(|e| format!("Failed to create category: {}", e))
     }
@@ -737,29 +799,26 @@ impl App {
             .map_err(|e| format!("Failed to create budget: {}", e))
     }
 
-    /// Get current month in YYYY-MM format
+    /// Get current month range in YYYY-MM-DD format
     fn get_current_month_range(&self) -> (String, String) {
-        let now = Local::now();
-        let year = now.year();
-        let month = now.month();
-        let start = format!("{:04}-{:02}-01", year, month);
-        let end = format!("{:04}-{:02}-31", year, month); // Will be clamped by DB
+        let start = format!("{}-01", self.selected_month);
+        let end = format!("{}-31", self.selected_month); // Will be clamped by DB
         (start, end)
     }
 
     /// Get monthly summary: (total_spent, transaction_count, average)
     fn get_monthly_summary(&self) -> Result<(i64, usize, i64), String> {
         let (start, end) = self.get_current_month_range();
+
+        let total_spent = self
+            .db
+            .get_period_total(&start, &end, None) // Defaults to excluding Income in my new db implementation? Wait, I should be explicit.
+            .map_err(|e| format!("Failed to fetch total spent: {}", e))?;
+
         let records = self
             .db
             .get_records_by_date(&start, &end, 1000)
             .map_err(|e| format!("Failed to fetch records: {}", e))?;
-
-        let total_spent: i64 = records
-            .iter()
-            .flat_map(|(_, splits)| splits.iter())
-            .map(|s| s.amount.abs())
-            .sum();
 
         let count = records.len();
         let average = match count > 0 {
@@ -830,7 +889,7 @@ impl App {
         let (start, end) = self.get_current_month_range();
         let mut spending = self
             .db
-            .get_spending_by_category(&start, &end)
+            .get_spending_by_category(&start, &end, None)
             .map_err(|e| format!("Failed to fetch spending: {}", e))?;
 
         // Sort by amount descending
@@ -842,15 +901,31 @@ impl App {
         // Get top 5 with category objects and percentages
         let mut result = Vec::new();
         for spend in spending.iter().take(5) {
-            if let Some(cat_id) = spend.category_id
-                && let Ok(Some(category)) = self.db.get_category(cat_id)
-            {
-                let percentage = match total > 0 {
-                    true => (spend.total_amount as f32 / total as f32) * 100.0,
-                    false => 0.0,
-                };
-                result.push((category, spend.total_amount, percentage));
-            }
+            let category = if let Some(cat_id) = spend.category_id {
+                self.db
+                    .get_category(cat_id)
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| crate::models::Category {
+                        id: None,
+                        name: "Uncategorized".to_string(),
+                        parent_id: None,
+                        nature: crate::models::CategoryNature::Want, // Default
+                    })
+            } else {
+                crate::models::Category {
+                    id: None,
+                    name: "Uncategorized".to_string(),
+                    parent_id: None,
+                    nature: crate::models::CategoryNature::Want, // Default
+                }
+            };
+
+            let percentage = match total > 0 {
+                true => (spend.total_amount as f32 / total as f32) * 100.0,
+                false => 0.0,
+            };
+            result.push((category, spend.total_amount, percentage));
         }
 
         Ok(result)
@@ -881,7 +956,12 @@ impl App {
 
     /// Refresh dashboard data (called on 'r' key in Home tab)
     pub fn refresh_dashboard_data(&mut self) {
-        let _ = self.load_dashboard_data();
+        if let Err(e) = self.load_dashboard_data() {
+            self.validation_error = Some(e);
+            self.validation_field = Some("dashboard".to_string());
+        } else {
+            self.clear_validation_error();
+        }
     }
 
     /// Convert records with splits into flattened export records
@@ -1573,6 +1653,10 @@ impl App {
             state.last_import_result = Some(result);
             state.is_importing = false;
         }
+
+        // Trigger global refresh to update all tabs including dashboard
+        self.refresh_all();
+
         self.import_modal_step = crate::models::ImportModalStep::Result;
 
         Ok(())

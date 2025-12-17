@@ -18,9 +18,13 @@ pub struct ThemeColors {
     #[serde(rename = "accent.background")]
     pub accent: String,
     #[serde(rename = "primary.active.background")]
-    pub primary_active: String,
+    pub primary_active: Option<String>,
+    #[serde(rename = "primary.background")]
+    pub primary_base: Option<String>,
     #[serde(rename = "secondary.active.background")]
-    pub secondary_active: String,
+    pub secondary_active: Option<String>,
+    #[serde(rename = "secondary.background")]
+    pub secondary_base: Option<String>,
     #[serde(rename = "muted.foreground")]
     pub muted_foreground: String,
     #[serde(rename = "base.green")]
@@ -47,7 +51,6 @@ impl Theme {
         }
     }
 
-    // Mapping to previous constants for compatibility
     pub fn background(&self) -> Color {
         self.get_color(&self.colors.background)
     }
@@ -61,10 +64,22 @@ impl Theme {
         self.get_color(&self.colors.accent)
     }
     pub fn primary_active(&self) -> Color {
-        self.get_color(&self.colors.primary_active)
+        self.get_color(
+            self.colors
+                .primary_active
+                .as_ref()
+                .or(self.colors.primary_base.as_ref())
+                .unwrap_or(&self.colors.accent),
+        )
     }
     pub fn secondary_active(&self) -> Color {
-        self.get_color(&self.colors.secondary_active)
+        self.get_color(
+            self.colors
+                .secondary_active
+                .as_ref()
+                .or(self.colors.secondary_base.as_ref())
+                .unwrap_or(&self.colors.background),
+        )
     }
     pub fn muted_foreground(&self) -> Color {
         self.get_color(&self.colors.muted_foreground)
@@ -123,8 +138,10 @@ pub fn default_dark() -> Theme {
                     foreground: "#c8c8c8".to_string(),
                     border: "#3c4b5f".to_string(),
                     accent: "#00ff9f".to_string(),
-                    primary_active: "#00d4aa".to_string(),
-                    secondary_active: "#161b22".to_string(),
+                    primary_active: Some("#00d4aa".to_string()),
+                    primary_base: Some("#00ff9f".to_string()),
+                    secondary_active: Some("#161b22".to_string()),
+                    secondary_base: Some("#0a0e14".to_string()),
                     muted_foreground: "#969696".to_string(),
                     success: "#00ff9f".to_string(),
                     error: "#ff0066".to_string(),
@@ -148,8 +165,10 @@ pub fn default_light() -> Theme {
                 foreground: "#2c3e50".to_string(),
                 border: "#d4dce6".to_string(),
                 accent: "#00a86b".to_string(),
-                primary_active: "#00c87a".to_string(),
-                secondary_active: "#f0f3f7".to_string(),
+                primary_active: Some("#00c87a".to_string()),
+                primary_base: Some("#00a86b".to_string()),
+                secondary_active: Some("#f0f3f7".to_string()),
+                secondary_base: Some("#f5f7fa".to_string()),
                 muted_foreground: "#627385".to_string(),
                 success: "#00a86b".to_string(),
                 error: "#d90066".to_string(),

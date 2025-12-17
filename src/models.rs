@@ -1,11 +1,45 @@
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub enum CategoryNature {
+    Must,
+    Need,
+    Want,
+    Income,
+}
+
+impl std::str::FromStr for CategoryNature {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_lowercase().as_str() {
+            "must" => Ok(CategoryNature::Must),
+            "need" => Ok(CategoryNature::Need),
+            "income" => Ok(CategoryNature::Income),
+            _ => Ok(CategoryNature::Want), // Default to Want
+        }
+    }
+}
+
+impl CategoryNature {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            CategoryNature::Must => "Must",
+            CategoryNature::Need => "Need",
+            CategoryNature::Want => "Want",
+            CategoryNature::Income => "Income",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Account {
     pub id: Option<i64>,
     pub name: String,
     pub type_: String, // "checking", "savings", "credit_card", etc.
     pub active: bool,
+    #[serde(default)]
+    pub initial_balance: i64, // Added initial balance in cents
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -13,6 +47,12 @@ pub struct Category {
     pub id: Option<i64>,
     pub name: String,
     pub parent_id: Option<i64>,
+    #[serde(default = "default_nature")]
+    pub nature: CategoryNature, // Added nature field
+}
+
+fn default_nature() -> CategoryNature {
+    CategoryNature::Want
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -72,6 +112,7 @@ pub struct TrendData {
     pub period: String,      // Week/Month in ISO format (e.g., "2025-W01", "2025-12")
     pub total_spending: i64, // Cents (absolute value)
     pub transaction_count: i64,
+    pub daily_spending: Vec<(u32, i64)>, // Day, Cumulative Total
 }
 
 /// Budget comparison data

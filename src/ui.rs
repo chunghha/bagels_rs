@@ -3,8 +3,12 @@ use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
+    symbols,
     text::{Line, Span},
-    widgets::{Block, Borders, Cell, Clear, Padding, Paragraph, Row, Table, Tabs},
+    widgets::{
+        Axis, Block, Borders, Cell, Chart, Clear, Dataset, GraphType, Padding, Paragraph, Row,
+        Table, Tabs,
+    },
 };
 use std::collections::HashMap;
 
@@ -267,7 +271,15 @@ fn render_home(f: &mut Frame, app: &App, area: Rect) {
 }
 
 fn render_home_welcome(f: &mut Frame, app: &App, area: Rect) {
-    let text = Paragraph::new("Loading dashboard... Press 'r' to refresh.")
+    let mut message = "Loading dashboard... Press 'r' to refresh.".to_string();
+    let mut style = Style::default().fg(app.theme.info());
+
+    if let Some(error) = &app.validation_error {
+        message = format!("Error loading dashboard: {}", error);
+        style = Style::default().fg(app.theme.error());
+    }
+
+    let text = Paragraph::new(message)
         .block(
             Block::default()
                 .borders(Borders::ALL)
@@ -275,7 +287,7 @@ fn render_home_welcome(f: &mut Frame, app: &App, area: Rect) {
                 .title("Dashboard")
                 .style(Style::default().fg(app.theme.foreground())),
         )
-        .style(Style::default().fg(app.theme.info()));
+        .style(style);
     f.render_widget(text, area);
 }
 
@@ -310,42 +322,32 @@ fn render_summary_block(
     let total_spent = format!("${:.2}", dashboard.total_spent as f64 / 100.0);
     let average = format!("${:.2}", dashboard.average_transaction as f64 / 100.0);
 
-    let summary_text = vec![
-        Line::from(vec![
-            Span::styled(
-                "Total Spent (This Month):  ",
-                Style::default().fg(app.theme.muted_foreground()),
-            ),
-            Span::styled(&total_spent, Style::default().fg(app.theme.success())),
+    let rows = vec![
+        Row::new(vec![
+            Cell::from("Total Spent (This Month):")
+                .style(Style::default().fg(app.theme.muted_foreground())),
+            Cell::from(total_spent).style(Style::default().fg(app.theme.success())),
         ]),
-        Line::from(vec![
-            Span::styled(
-                "Transaction Count:        ",
-                Style::default().fg(app.theme.muted_foreground()),
-            ),
-            Span::styled(
-                dashboard.transaction_count.to_string(),
-                Style::default().fg(app.theme.info()),
-            ),
+        Row::new(vec![
+            Cell::from("Transaction Count:")
+                .style(Style::default().fg(app.theme.muted_foreground())),
+            Cell::from(dashboard.transaction_count.to_string())
+                .style(Style::default().fg(app.theme.info())),
         ]),
-        Line::from(vec![
-            Span::styled(
-                "Average Per Transaction:  ",
-                Style::default().fg(app.theme.muted_foreground()),
-            ),
-            Span::styled(&average, Style::default().fg(app.theme.info())),
+        Row::new(vec![
+            Cell::from("Average Per Transaction:")
+                .style(Style::default().fg(app.theme.muted_foreground())),
+            Cell::from(average).style(Style::default().fg(app.theme.info())),
         ]),
     ];
 
-    let summary = Paragraph::new(summary_text)
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .padding(Padding::horizontal(1))
-                .title("Financial Summary (This Month)")
-                .style(Style::default().fg(app.theme.foreground())),
-        )
-        .style(Style::default().fg(app.theme.foreground()));
+    let summary = Table::new(rows, [Constraint::Length(30), Constraint::Min(0)]).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .padding(Padding::horizontal(1))
+            .title(format!("Financial Summary (Month: {})", app.selected_month))
+            .style(Style::default().fg(app.theme.foreground())),
+    );
 
     f.render_widget(summary, area);
 }
@@ -433,9 +435,12 @@ fn render_recent_transactions_widget(
             let total = splits.iter().map(|s| s.amount.abs()).sum::<i64>();
             let amount_str = format!("${:.2}", total as f64 / 100.0);
 
-            // Get first category from splits - just show placeholder for now
-            let _category = splits.first().and_then(|s| s.category_id);
-            let category = "Transaction".to_string();
+            // Get first category from splits
+            let category_id = splits.first().and_then(|s| s.category_id);
+            let category = category_id
+                .and_then(|id| app.categories.iter().find(|c| c.id == Some(id)))
+                .map(|c| c.name.clone())
+                .unwrap_or_else(|| "Uncategorized".to_string());
 
             let cells = vec![
                 Cell::from(record.date.clone()),
@@ -444,6 +449,20 @@ fn render_recent_transactions_widget(
             ];
             Row::new(cells).style(Style::default().fg(app.theme.foreground()))
         });
+
+    if dashboard.recent_transactions.is_empty() {
+        let empty_msg = Paragraph::new("No recent transactions found for this period.")
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("Recent Transactions")
+                    .padding(Padding::horizontal(1))
+                    .style(Style::default().fg(app.theme.foreground())),
+            )
+            .style(Style::default().fg(app.theme.muted_foreground()));
+        f.render_widget(empty_msg, area);
+        return;
+    }
 
     let t = Table::new(
         rows,
@@ -754,7 +773,7 @@ fn render_footer(f: &mut Frame, app: &App, area: Rect) {
         .direction(Direction::Horizontal)
         .constraints([
             Constraint::Min(0),     // Hints
-            Constraint::Length(30), // Theme Name
+            Constraint::Length(40), // Theme Name
         ])
         .split(inner_area);
 
@@ -856,7 +875,7 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
     let total_amount: i64 = sorted_data.iter().map(|s| s.total_amount).sum();
 
     // Render bar chart
-    let bar_width = (area.width as usize).saturating_sub(35);
+    let bar_width = (area.width as usize).saturating_sub(50);
     let bar_lines: Vec<Line> = sorted_data
         .iter()
         .take(10)
@@ -877,13 +896,13 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
 
             Line::from(vec![
                 Span::styled(
-                    format!("{:<15}", cat_name.chars().take(15).collect::<String>()),
+                    format!("{:<20}", cat_name.chars().take(20).collect::<String>()),
                     Style::default().fg(app.theme.info()),
                 ),
                 Span::styled(bar, Style::default().fg(app.theme.success())),
                 Span::styled(
                     format!(
-                        " ${:>7.2} ({:>5.1}%)",
+                        " ${:>10.2} ({:>6.1}%)",
                         spending.total_amount as f64 / 100.0,
                         pct
                     ),
@@ -909,144 +928,392 @@ fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
     f.render_widget(chart, area);
 }
 
+/// Simple linear regression for spending prediction
+fn calculate_regression(data: &[(u32, i64)]) -> Option<(f64, f64)> {
+    if data.len() < 2 {
+        return None;
+    }
+
+    let n = data.len() as f64;
+    let mut sum_x = 0.0;
+    let mut sum_y = 0.0;
+    let mut sum_xy = 0.0;
+    let mut sum_xx = 0.0;
+
+    for (x, y) in data {
+        let x_f = *x as f64;
+        let y_f = *y as f64 / 100.0; // Use dollars for better precision in slope
+        sum_x += x_f;
+        sum_y += y_f;
+        sum_xy += x_f * y_f;
+        sum_xx += x_f * x_f;
+    }
+
+    let slope = (n * sum_xy - sum_x * sum_y) / (n * sum_xx - sum_x * sum_x);
+    let intercept = (sum_y - slope * sum_x) / n;
+
+    Some((slope, intercept))
+}
+
 fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
     if app.trend_data.is_empty() {
-        let paragraph = Paragraph::new("No trend data available. Use 'r' to refresh.")
-            .style(Style::default().fg(app.theme.muted_foreground()))
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .padding(Padding::horizontal(1))
-                    .title("Monthly Trends")
-                    .style(Style::default().fg(app.theme.border())),
-            );
+        let paragraph =
+            Paragraph::new("No spending data available yet. Add transactions to see trends.")
+                .style(Style::default().fg(app.theme.muted_foreground()))
+                .alignment(Alignment::Center)
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .padding(Padding::horizontal(1))
+                        .title("Monthly Trends")
+                        .style(Style::default().fg(app.theme.border())),
+                );
         f.render_widget(paragraph, area);
         return;
     }
 
-    // Calculate statistics
-    let total_spending: i64 = app.trend_data.iter().map(|t| t.total_spending).sum();
-    let avg_spending = match app.trend_data.is_empty() {
-        false => total_spending / app.trend_data.len() as i64,
-        true => 0,
-    };
-    let max_spending = app
+    let chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(7), // Trajectory Plot Area
+            Constraint::Min(0),    // Trends List
+        ])
+        .split(area);
+
+    // Render Trajectory for current month
+    if let Some(current_trend) = app
         .trend_data
         .iter()
-        .map(|t| t.total_spending)
-        .max()
-        .unwrap_or(1);
+        .find(|t| t.period == app.selected_month)
+    {
+        let daily = &current_trend.daily_spending;
+        if daily.len() >= 2 {
+            let (slope, intercept) = calculate_regression(daily).unwrap_or((0.0, 0.0));
+            // Project to end of month (day 30/31)
+            let predicted_total = slope * 31.0 + intercept;
 
-    // Find trend direction (comparing last vs first)
-    let trend_direction = match app.trend_data.len() {
-        0 | 1 => "→ N/A",
-        _ => {
-            let first = app.trend_data.first().unwrap().total_spending;
-            let last = app.trend_data.last().unwrap().total_spending;
-            match last.cmp(&first) {
-                std::cmp::Ordering::Greater => "↑ Increasing",
-                std::cmp::Ordering::Less => "↓ Decreasing",
-                std::cmp::Ordering::Equal => "→ Stable",
+            let mut summary_lines = vec![
+                Line::from(vec![
+                    Span::raw("Current pace: "),
+                    Span::styled(
+                        format!("${:.2}/day", slope),
+                        Style::default().fg(app.theme.info()),
+                    ),
+                ]),
+                Line::from(vec![
+                    Span::raw("Predicted EOM: "),
+                    Span::styled(
+                        format!("${:.2}", predicted_total),
+                        Style::default().fg(
+                            if predicted_total > (app.total_income as f64 / 100.0) {
+                                app.theme.error()
+                            } else {
+                                app.theme.success()
+                            },
+                        ),
+                    ),
+                ]),
+            ];
+
+            if app.total_income > 0 {
+                let remaining = (app.total_income as f64 / 100.0) - predicted_total;
+                summary_lines.push(Line::from(vec![
+                    Span::raw("Predicted Savings: "),
+                    Span::styled(
+                        format!("${:.2}", remaining),
+                        Style::default().fg(if remaining < 0.0 {
+                            app.theme.error()
+                        } else {
+                            app.theme.success()
+                        }),
+                    ),
+                ]));
             }
-        }
-    };
 
-    // Build trend lines
-    let bar_width = (area.width as usize).saturating_sub(35);
-    let trend_lines: Vec<Line> = app
+            let prediction_chunks = Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([Constraint::Percentage(40), Constraint::Percentage(60)])
+                .split(chunks[0]);
+
+            let prediction_block = Paragraph::new(summary_lines).block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(format!("Spending Prediction ({})", app.selected_month))
+                    .style(Style::default().fg(app.theme.border())),
+            );
+            f.render_widget(prediction_block, prediction_chunks[0]);
+
+            // Render Trajectory Chart
+            let actual_data: Vec<(f64, f64)> = daily
+                .iter()
+                .map(|&(day, amount)| (day as f64, amount as f64 / 100.0))
+                .collect();
+
+            // Projection data (from last actual day to day 31)
+            let last_day = daily.last().map(|&(d, _)| d).unwrap_or(1) as f64;
+            let projection_data: Vec<(f64, f64)> = (last_day as i32..=31)
+                .map(|day| (day as f64, slope * day as f64 + intercept))
+                .collect();
+
+            let max_val = actual_data
+                .iter()
+                .map(|&(_, v)| v)
+                .chain(projection_data.iter().map(|&(_, v)| v))
+                .fold(0.0, f64::max)
+                * 1.1;
+
+            let datasets = vec![
+                Dataset::default()
+                    .name("Actual")
+                    .marker(symbols::Marker::Braille)
+                    .graph_type(GraphType::Line)
+                    .style(Style::default().fg(app.theme.success()))
+                    .data(&actual_data),
+                Dataset::default()
+                    .name("Projected")
+                    .marker(symbols::Marker::Braille)
+                    .graph_type(GraphType::Line)
+                    .style(Style::default().fg(app.theme.warning()))
+                    .data(&projection_data),
+            ];
+
+            let chart = Chart::new(datasets)
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(format!("Spending Trajectory ({})", app.selected_month))
+                        .style(Style::default().fg(app.theme.border())),
+                )
+                .x_axis(
+                    Axis::default()
+                        .title("Day")
+                        .style(Style::default().fg(app.theme.foreground()))
+                        .bounds([1.0, 31.0])
+                        .labels(vec![Span::from("1"), Span::from("15"), Span::from("31")]),
+                )
+                .y_axis(
+                    Axis::default()
+                        .title("Amount")
+                        .style(Style::default().fg(app.theme.foreground()))
+                        .bounds([0.0, max_val])
+                        .labels(vec![
+                            Span::from("0"),
+                            Span::from(format!("{:.0}", max_val / 2.0)),
+                            Span::from(format!("{:.0}", max_val)),
+                        ]),
+                );
+            f.render_widget(chart, prediction_chunks[1]);
+        }
+    } else {
+        let p = Paragraph::new("No data for current month to predict trajectory.").block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Spending Prediction")
+                .style(Style::default().fg(app.theme.border())),
+        );
+        f.render_widget(p, chunks[0]);
+    }
+
+    // Trends List
+    let trend_area = chunks[1];
+
+    let header = Row::new(vec![
+        Cell::from("Period").style(Style::default().add_modifier(Modifier::BOLD)),
+        Cell::from("Total").style(Style::default().add_modifier(Modifier::BOLD)),
+        Cell::from("Count").style(Style::default().add_modifier(Modifier::BOLD)),
+        Cell::from("Avg").style(Style::default().add_modifier(Modifier::BOLD)),
+        Cell::from("Trend").style(Style::default().add_modifier(Modifier::BOLD)),
+    ])
+    .style(Style::default().fg(app.theme.foreground()));
+
+    let rows: Vec<Row> = app
         .trend_data
         .iter()
         .map(|trend| {
-            let bar_len = match max_spending > 0 {
-                true => (trend.total_spending as usize * bar_width) / max_spending as usize,
-                false => 0,
+            let avg = if trend.transaction_count > 0 {
+                trend.total_spending / trend.transaction_count
+            } else {
+                0
             };
-            let bar = "█".repeat(bar_len);
 
-            Line::from(vec![
-                Span::styled(
-                    format!("{:<12}", trend.period),
-                    Style::default().fg(app.theme.info()),
-                ),
-                Span::styled(bar, Style::default().fg(app.theme.success())),
-                Span::styled(
-                    format!(
-                        " ${:>7.2} ({} txns)",
-                        trend.total_spending as f64 / 100.0,
-                        trend.transaction_count
-                    ),
-                    Style::default().fg(app.theme.foreground()),
-                ),
+            // Simple sparkline-like representation for table row
+            // since we can't easily embed a real Sparkline widget inside a Table Cell
+            // that renders correctly across all terminal sizes without complex alignment.
+            // Actually, Ratatui Table supports custom widgets, but let's use a string-based bar
+            // if for simplicity, or we can just render the table rows and then overlay?
+            // Let's use string-based for the table row.
+            let spark_str = if !trend.daily_spending.is_empty() {
+                let max_val = trend
+                    .daily_spending
+                    .iter()
+                    .map(|&(_d, a)| a)
+                    .max()
+                    .unwrap_or(1)
+                    .max(1);
+                let chars = [" ", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
+                trend
+                    .daily_spending
+                    .iter()
+                    .take(20)
+                    .map(|&(_d, a)| {
+                        let idx = (a as usize * (chars.len() - 1)) / max_val as usize;
+                        chars[idx.min(chars.len() - 1)]
+                    })
+                    .collect::<String>()
+            } else {
+                String::new()
+            };
+
+            Row::new(vec![
+                Cell::from(trend.period.clone()),
+                Cell::from(format!("${:>12.2}", trend.total_spending as f64 / 100.0)),
+                Cell::from(format!("{:>8}", trend.transaction_count)),
+                Cell::from(format!("${:>12.2}", avg as f64 / 100.0)),
+                Cell::from(spark_str).style(Style::default().fg(app.theme.success())),
             ])
+            .style(Style::default().fg(app.theme.foreground()))
         })
         .collect();
 
-    // Build header with statistics
-    let stats_header = vec![
-        Line::from(vec![
-            Span::styled(
-                "Period",
-                Style::default()
-                    .fg(app.theme.info())
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("                 Trend"),
-            Span::raw("                          Amount"),
-        ]),
-        Line::from(vec![Span::styled(
-            "─".repeat((area.width as usize).saturating_sub(1)),
-            Style::default().fg(app.theme.border()),
-        )]),
-    ];
-
-    let mut all_lines = stats_header;
-    all_lines.extend(trend_lines);
-
-    // Add footer stats
-    all_lines.push(Line::from(vec![Span::styled(
-        "─".repeat((area.width as usize).saturating_sub(1)),
-        Style::default().fg(app.theme.border()),
-    )]));
-    all_lines.push(Line::from(vec![
-        Span::styled("Total: ", Style::default().fg(app.theme.foreground())),
-        Span::styled(
-            format!("${:.2}", total_spending as f64 / 100.0),
-            Style::default().fg(app.theme.success()),
-        ),
-        Span::raw("  |  "),
-        Span::styled("Avg: ", Style::default().fg(app.theme.foreground())),
-        Span::styled(
-            format!("${:.2}", avg_spending as f64 / 100.0),
-            Style::default().fg(app.theme.info()),
-        ),
-        Span::raw("  |  "),
-        Span::styled("Trend: ", Style::default().fg(app.theme.foreground())),
-        Span::styled(
-            trend_direction,
-            Style::default().fg(if trend_direction.starts_with("↑") {
-                app.theme.success()
-            } else if trend_direction.starts_with("↓") {
-                app.theme.warning()
-            } else {
-                app.theme.info()
-            }),
-        ),
-    ]));
-
-    let chart = Paragraph::new(all_lines).block(
+    let trends_table = Table::new(
+        rows,
+        [
+            Constraint::Length(10),
+            Constraint::Length(15),
+            Constraint::Length(10),
+            Constraint::Length(15),
+            Constraint::Min(20),
+        ],
+    )
+    .header(header)
+    .block(
         Block::default()
             .borders(Borders::ALL)
-            .padding(Padding::horizontal(1))
-            .title("Monthly Trends - Use 'r' to refresh")
-            .style(Style::default().fg(app.theme.foreground())),
+            .title(format!(
+                "Spending History (Nav: ←/→ to change selected month: {})",
+                app.selected_month
+            ))
+            .style(Style::default().fg(app.theme.border())),
     );
-    f.render_widget(chart, area);
+    f.render_widget(trends_table, trend_area);
+}
+
+fn render_income_bar(f: &mut Frame, app: &App, area: Rect) {
+    let must = app
+        .nature_summary
+        .get(&crate::models::CategoryNature::Must)
+        .cloned()
+        .unwrap_or(0);
+    let need = app
+        .nature_summary
+        .get(&crate::models::CategoryNature::Need)
+        .cloned()
+        .unwrap_or(0);
+    let want = app
+        .nature_summary
+        .get(&crate::models::CategoryNature::Want)
+        .cloned()
+        .unwrap_or(0);
+    let income = app.total_income;
+    let total_spent = must + need + want;
+    let savings = income.saturating_sub(total_spent);
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .padding(Padding::horizontal(1))
+        .title(format!("Monthly Overview: {}", app.selected_month))
+        .style(Style::default().fg(app.theme.border()));
+
+    let inner_area = block.inner(area);
+    f.render_widget(block, area);
+
+    if income == 0 {
+        let p = Paragraph::new("No income data for this month. Set category nature to 'Income'.")
+            .style(Style::default().fg(app.theme.muted_foreground()))
+            .alignment(Alignment::Center);
+        f.render_widget(p, inner_area);
+        return;
+    }
+
+    let bar_width = inner_area.width as usize;
+    let must_len = (must as usize * bar_width) / income as usize;
+    let need_len = (need as usize * bar_width) / income as usize;
+    let want_len = (want as usize * bar_width) / income as usize;
+    let savings_len = bar_width.saturating_sub(must_len + need_len + want_len);
+
+    let bar = Line::from(vec![
+        Span::styled("█".repeat(must_len), Style::default().fg(app.theme.error())),
+        Span::styled(
+            "█".repeat(need_len),
+            Style::default().fg(app.theme.warning()),
+        ),
+        Span::styled("█".repeat(want_len), Style::default().fg(app.theme.info())),
+        Span::styled(
+            "█".repeat(savings_len),
+            Style::default().fg(app.theme.success()),
+        ),
+    ]);
+
+    let legend = Line::from(vec![
+        Span::styled(" ● ", Style::default().fg(app.theme.error())),
+        Span::raw(format!("Must: ${:.2}  ", must as f64 / 100.0)),
+        Span::styled(" ● ", Style::default().fg(app.theme.warning())),
+        Span::raw(format!("Need: ${:.2}  ", need as f64 / 100.0)),
+        Span::styled(" ● ", Style::default().fg(app.theme.info())),
+        Span::raw(format!("Want: ${:.2}  ", want as f64 / 100.0)),
+        Span::styled(" ● ", Style::default().fg(app.theme.success())),
+        Span::raw(format!("Savings: ${:.2}", savings as f64 / 100.0)),
+    ]);
+
+    let summary = Line::from(vec![
+        Span::raw("Total Income: "),
+        Span::styled(
+            format!("${:.2}", income as f64 / 100.0),
+            Style::default()
+                .fg(app.theme.success())
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::raw(" | Total Spent: "),
+        Span::styled(
+            format!("${:.2}", total_spent as f64 / 100.0),
+            Style::default().fg(if total_spent > income {
+                app.theme.error()
+            } else {
+                app.theme.foreground()
+            }),
+        ),
+    ]);
+
+    let chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(1), // Summary
+            Constraint::Length(1), // Bar
+            Constraint::Length(1), // Legend
+        ])
+        .split(inner_area);
+
+    f.render_widget(Paragraph::new(summary), chunks[0]);
+    f.render_widget(Paragraph::new(bar), chunks[1]);
+    f.render_widget(Paragraph::new(legend), chunks[2]);
 }
 
 fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
+    let chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(5), // Income Bar
+            Constraint::Min(0),    // Budget List
+        ])
+        .split(area);
+
+    render_income_bar(f, app, chunks[0]);
+    let budget_area = chunks[1];
+
     if app.budget_comparisons.is_empty() {
-        let paragraph = Paragraph::new("No budget data available. Add budgets to see progress.")
+        let paragraph = Paragraph::new("No budgets defined for this period.")
             .style(Style::default().fg(app.theme.muted_foreground()))
+            .alignment(Alignment::Center)
             .block(
                 Block::default()
                     .borders(Borders::ALL)
@@ -1054,13 +1321,13 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
                     .title("Budget Progress")
                     .style(Style::default().fg(app.theme.border())),
             );
-        f.render_widget(paragraph, area);
+        f.render_widget(paragraph, budget_area);
         return;
     }
 
     // Build budget lines with progress bars
     // Inner width = area.width - 2 (borders) - 2 (padding)
-    let inner_width = (area.width as usize).saturating_sub(4);
+    let inner_width = (budget_area.width as usize).saturating_sub(4);
     // Data columns: Name (30) + Space (1) + % (6) + Space (1) + Status (9) + Space (1) + Amount (18) = 66
     let bar_width = inner_width.saturating_sub(66).max(10);
     // Deduplicate budget comparisons in the view (for identical definitions)
@@ -1190,7 +1457,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
             ),
         ]),
         Line::from(vec![Span::styled(
-            "─".repeat((area.width as usize).saturating_sub(1)),
+            "─".repeat(inner_width),
             Style::default().fg(app.theme.border()),
         )]),
     ];
@@ -1264,7 +1531,7 @@ fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
             ))
             .style(Style::default().fg(app.theme.foreground())),
     );
-    f.render_widget(chart, area);
+    f.render_widget(chart, budget_area);
 }
 
 // ============================================================================
