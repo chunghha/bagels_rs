@@ -9,7 +9,7 @@ mod ui;
 use std::error::Error;
 use std::time::Duration;
 
-use app::{App, CurrentTab, InputMode};
+use app::{App, CurrentTab, InputMode, InsightsSubTab};
 use crossterm::event::{self, Event, KeyCode};
 use db::Database;
 
@@ -60,9 +60,11 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                             app.next_tab();
                         }
                         KeyCode::BackTab => {
-                            // Shift+Tab: cycle Manager sub-tabs
-                            if let CurrentTab::Manager = app.current_tab {
-                                app.next_manager_sub_tab();
+                            // Shift+Tab: cycle Manager sub-tabs or Insights sub-tabs
+                            match app.current_tab {
+                                CurrentTab::Manager => app.next_manager_sub_tab(),
+                                CurrentTab::Insights => app.next_insights_sub_tab(),
+                                _ => {}
                             }
                         }
                         KeyCode::Char('n') => {
@@ -71,6 +73,22 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                         KeyCode::Char('a') => {
                             // Add new entity depending on context
                             app.toggle_add_entity_modal();
+                        }
+                        KeyCode::Char('r') => {
+                            // Refresh insights data
+                            if let CurrentTab::Insights = app.current_tab {
+                                match app.insights_sub_tab {
+                                    InsightsSubTab::Spending => {
+                                        app.refresh_spending_data(&app.selected_month.clone());
+                                    }
+                                    InsightsSubTab::Trends => {
+                                        // Future: refresh trends data
+                                    }
+                                    InsightsSubTab::Budgets => {
+                                        // Future: refresh budget data
+                                    }
+                                }
+                            }
                         }
                         _ => {}
                     },

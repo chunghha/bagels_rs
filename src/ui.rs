@@ -1,4 +1,4 @@
-use crate::app::{ActiveModal, App, CurrentTab, ManagerSubTab};
+use crate::app::{ActiveModal, App, CurrentTab, InsightsSubTab, ManagerSubTab};
 use crate::theme;
 use ratatui::{
     Frame,
@@ -439,62 +439,115 @@ fn render_insights(f: &mut Frame, app: &App, area: Rect) {
         .constraints([Constraint::Length(3), Constraint::Min(0)])
         .split(area);
 
-    // Title
-    let title = Paragraph::new("Spending by Category")
-        .style(
-            Style::default()
-                .fg(theme::SYNTAX_NUMBER)
-                .add_modifier(Modifier::BOLD),
-        )
+    // Sub-tabs
+    let sub_titles: Vec<Line> = ["Spending", "Trends", "Budgets"]
+        .iter()
+        .map(|t| Line::from(Span::styled(*t, Style::default().fg(theme::INFO))))
+        .collect();
+
+    let sub_tabs = Tabs::new(sub_titles)
         .block(
             Block::default()
                 .borders(Borders::ALL)
                 .title("Insights")
                 .style(Style::default().fg(theme::BORDER)),
+        )
+        .select(match app.insights_sub_tab {
+            InsightsSubTab::Spending => 0,
+            InsightsSubTab::Trends => 1,
+            InsightsSubTab::Budgets => 2,
+        })
+        .highlight_style(
+            Style::default()
+                .add_modifier(Modifier::BOLD)
+                .bg(theme::PRIMARY_ACTIVE)
+                .fg(theme::BACKGROUND),
         );
-    f.render_widget(title, chunks[0]);
+    f.render_widget(sub_tabs, chunks[0]);
 
-    // Calculate spending per category
-    let mut category_spending: HashMap<String, i64> = HashMap::new();
-    for (_record, splits) in &app.recent_records {
-        for split in splits {
-            let cat_name = split
-                .category_id
-                .and_then(|id| app.categories.iter().find(|c| c.id == Some(id)))
-                .map(|c| c.name.clone())
-                .unwrap_or_else(|| "Uncategorized".to_string());
-            *category_spending.entry(cat_name).or_insert(0) += split.amount.abs();
-        }
+    // Render content based on selected sub-tab
+    match app.insights_sub_tab {
+        InsightsSubTab::Spending => render_insights_spending(f, app, chunks[1]),
+        InsightsSubTab::Trends => render_insights_trends(f, app, chunks[1]),
+        InsightsSubTab::Budgets => render_insights_budgets(f, app, chunks[1]),
     }
+}
 
-    // Convert to sorted vec
-    let mut spending_vec: Vec<(String, i64)> = category_spending.into_iter().collect();
-    spending_vec.sort_by(|a, b| b.1.cmp(&a.1)); // Sort by amount descending
+fn render_insights_spending(f: &mut Frame, app: &App, area: Rect) {
+    // Use cached spending_data if available, otherwise fall back to calculation
+    let spending_data = if !app.spending_data.is_empty() {
+        app.spending_data.clone()
+    } else {
+        // Fallback: calculate from recent_records
+        let mut category_spending: HashMap<String, i64> = HashMap::new();
+        for (_record, splits) in &app.recent_records {
+            for split in splits {
+                let cat_name = split
+                    .category_id
+                    .and_then(|id| app.categories.iter().find(|c| c.id == Some(id)))
+                    .map(|c| c.name.clone())
+                    .unwrap_or_else(|| "Uncategorized".to_string());
+                *category_spending.entry(cat_name).or_insert(0) += split.amount.abs();
+            }
+        }
+
+        // Convert to CategorySpending format
+        category_spending
+            .into_iter()
+            .map(|(name, amount)| crate::models::CategorySpending {
+                category_id: None,
+                category_name: Some(name),
+                total_amount: amount,
+            })
+            .collect()
+    };
+
+    // Sort by amount descending
+    let mut sorted_data = spending_data.clone();
+    sorted_data.sort_by(|a, b| b.total_amount.cmp(&a.total_amount));
 
     // Find max for scaling
-    let max_amount = spending_vec.iter().map(|(_, v)| *v).max().unwrap_or(1);
-
-    // Render bar chart as text
-    let bar_width = (chunks[1].width as usize).saturating_sub(30);
-    let bar_lines: Vec<Line> = spending_vec
+    let max_amount = sorted_data
         .iter()
-        .take(10) // Top 10 categories
-        .map(|(name, amount)| {
+        .map(|s| s.total_amount)
+        .max()
+        .unwrap_or(1);
+    let total_amount: i64 = sorted_data.iter().map(|s| s.total_amount).sum();
+
+    // Render bar chart
+    let bar_width = (area.width as usize).saturating_sub(35);
+    let bar_lines: Vec<Line> = sorted_data
+        .iter()
+        .take(10)
+        .map(|spending| {
             let bar_len = if max_amount > 0 {
-                (*amount as usize * bar_width) / max_amount as usize
+                (spending.total_amount as usize * bar_width) / max_amount as usize
             } else {
                 0
             };
             let bar = "█".repeat(bar_len);
-            let amount_str = format!("{:.2}", *amount as f64 / 100.0);
+            let pct = if total_amount > 0 {
+                (spending.total_amount as f64 / total_amount as f64) * 100.0
+            } else {
+                0.0
+            };
+            let cat_name = spending
+                .category_name
+                .clone()
+                .unwrap_or_else(|| "Uncategorized".to_string());
+
             Line::from(vec![
                 Span::styled(
-                    format!("{:>15} ", name.chars().take(15).collect::<String>()),
+                    format!("{:<15}", cat_name.chars().take(15).collect::<String>()),
                     Style::default().fg(theme::INFO),
                 ),
                 Span::styled(bar, Style::default().fg(theme::SUCCESS)),
                 Span::styled(
-                    format!(" ${}", amount_str),
+                    format!(
+                        " ${:>7.2} ({:>5.1}%)",
+                        spending.total_amount as f64 / 100.0,
+                        pct
+                    ),
                     Style::default().fg(theme::FOREGROUND),
                 ),
             ])
@@ -502,7 +555,7 @@ fn render_insights(f: &mut Frame, app: &App, area: Rect) {
         .collect();
 
     let chart_text = if bar_lines.is_empty() {
-        Paragraph::new("No spending data yet. Add some records to see insights.")
+        Paragraph::new("No spending data. Add records or refresh to see insights.")
             .style(Style::default().fg(theme::MUTED_FOREGROUND))
     } else {
         Paragraph::new(bar_lines)
@@ -511,8 +564,44 @@ fn render_insights(f: &mut Frame, app: &App, area: Rect) {
     let chart = chart_text.block(
         Block::default()
             .borders(Borders::ALL)
-            .title("Top Categories")
+            .title(format!("Spending - {}", app.selected_month))
             .style(Style::default().fg(theme::BORDER)),
     );
-    f.render_widget(chart, chunks[1]);
+    f.render_widget(chart, area);
+}
+
+fn render_insights_trends(f: &mut Frame, app: &App, area: Rect) {
+    let content = if app.trend_data.is_empty() {
+        "No trend data available. Use 'r' to refresh."
+    } else {
+        "Trends view coming soon..."
+    };
+
+    let paragraph = Paragraph::new(content)
+        .style(Style::default().fg(theme::FOREGROUND))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Monthly Trends")
+                .style(Style::default().fg(theme::BORDER)),
+        );
+    f.render_widget(paragraph, area);
+}
+
+fn render_insights_budgets(f: &mut Frame, app: &App, area: Rect) {
+    let content = if app.budget_comparisons.is_empty() {
+        "No budget data available. Add budgets to see progress."
+    } else {
+        "Budget comparison view coming soon..."
+    };
+
+    let paragraph = Paragraph::new(content)
+        .style(Style::default().fg(theme::FOREGROUND))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Budget Progress")
+                .style(Style::default().fg(theme::BORDER)),
+        );
+    f.render_widget(paragraph, area);
 }

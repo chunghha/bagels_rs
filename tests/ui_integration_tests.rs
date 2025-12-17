@@ -121,3 +121,50 @@ fn test_app_spending_data_uses_current_month_default() {
     assert_eq!(parts[0].len(), 4); // YYYY
     assert_eq!(parts[1].len(), 2); // MM
 }
+
+/// Test: Spending data formats correctly for display
+#[test]
+fn test_spending_data_display_formatting() {
+    let temp_dir = TempDir::new().unwrap();
+    let db_path = temp_dir.path().join("test.db");
+
+    let mut db = Database::new(&db_path).unwrap();
+    db.init().unwrap();
+
+    // Create test data
+    let account_id = db.create_account("Checking", "checking").unwrap();
+    let cat1_id = db.create_category("Food", None).unwrap();
+    let person_id = db.create_person("Grocery Store").unwrap();
+
+    let split = bagels_rs::models::Split {
+        id: None,
+        record_id: 0,
+        category_id: Some(cat1_id),
+        account_id: Some(account_id),
+        amount: 2500, // $25.00
+        memo: Some("Groceries".to_string()),
+        transfer_related_record_id: None,
+    };
+
+    let _ = db.create_transaction("2025-12-01", Some(person_id), None, vec![split]);
+
+    let mut app = App::new(db);
+    app.refresh_spending_data("2025-12");
+
+    // Verify data is correctly loaded
+    assert_eq!(app.spending_data.len(), 1);
+
+    let spending = &app.spending_data[0];
+    // Should store absolute value in cents
+    assert_eq!(spending.total_amount, 2500);
+    // Category name should be present
+    assert_eq!(spending.category_name, Some("Food".to_string()));
+    // Category ID should be set
+    assert_eq!(spending.category_id, Some(cat1_id));
+
+    // Verify percentage calculation would work
+    let total: i64 = app.spending_data.iter().map(|s| s.total_amount).sum();
+    assert_eq!(total, 2500);
+    let pct = (spending.total_amount as f64 / total as f64) * 100.0;
+    assert!(pct > 99.0 && pct <= 100.0); // Should be ~100%
+}
