@@ -1405,4 +1405,88 @@ impl App {
     pub fn cancel_import(&mut self) {
         self.close_import_modal();
     }
+
+    // ============================================================================
+    // Import Event Methods (File Loading & Execution)
+    // ============================================================================
+
+    /// Load import preview by reading file and parsing records
+    pub fn load_import_preview(&mut self) -> Result<(), String> {
+        // Get file path from state
+        let file_path = {
+            let state = self.import_state.as_ref().ok_or("Import modal not open")?;
+            state.file_path.clone()
+        };
+
+        let format = {
+            let state = self.import_state.as_ref().ok_or("Import modal not open")?;
+            state.format
+        };
+
+        // Read file
+        let content = std::fs::read_to_string(&file_path)
+            .map_err(|e| format!("Failed to read file: {}", e))?;
+
+        // Parse based on format
+        let records_to_import = match format {
+            crate::models::ImportFormat::CSV => self.parse_csv_import(&content)?,
+            crate::models::ImportFormat::JSON => self.parse_json_import(&content)?,
+        };
+
+        // Detect duplicates
+        let duplicate_indices = self.find_duplicate_transactions(&records_to_import)?;
+
+        // Update state
+        if let Some(ref mut state) = self.import_state {
+            state.records_to_import = records_to_import;
+            state.duplicate_indices = duplicate_indices;
+        }
+
+        Ok(())
+    }
+
+    /// Execute import operation: filter duplicates if needed, bulk import, and set result
+    pub fn execute_import(&mut self) -> Result<(), String> {
+        // Extract data from state without holding mutable borrow
+        let (skip_duplicates, duplicate_indices, records_to_import) = {
+            let state = self.import_state.as_ref().ok_or("Import modal not open")?;
+            (
+                state.skip_duplicates,
+                state.duplicate_indices.clone(),
+                state.records_to_import.clone(),
+            )
+        };
+
+        // Set importing flag
+        if let Some(ref mut state) = self.import_state {
+            state.is_importing = true;
+        }
+
+        // Filter records based on skip_duplicates flag
+        let records = if skip_duplicates {
+            // Create a set of duplicate indices for O(1) lookup
+            let dup_set: std::collections::HashSet<_> = duplicate_indices.iter().cloned().collect();
+
+            records_to_import
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| !dup_set.contains(i))
+                .map(|(_, r)| r.clone())
+                .collect()
+        } else {
+            records_to_import
+        };
+
+        // Bulk import
+        let result = self.bulk_import_transactions(&records, skip_duplicates)?;
+
+        // Update state with result
+        if let Some(ref mut state) = self.import_state {
+            state.last_import_result = Some(result);
+            state.is_importing = false;
+        }
+        self.import_modal_step = crate::models::ImportModalStep::Result;
+
+        Ok(())
+    }
 }

@@ -13,6 +13,7 @@ use std::time::Duration;
 use app::{App, CurrentTab, InputMode, InsightsSubTab};
 use crossterm::event::{self, Event, KeyCode};
 use db::Database;
+use models::ImportModalStep;
 
 fn main() -> Result<(), Box<dyn Error>> {
     // 1. Setup DB
@@ -96,21 +97,86 @@ fn run_app(terminal: &mut tui::Tui, app: &mut App) -> std::io::Result<()> {
                                 _ => {}
                             }
                         }
+                        KeyCode::Char('i') => {
+                            // Open import modal (only from Manager tab)
+                            if matches!(app.current_tab, CurrentTab::Manager) {
+                                app.open_import_modal();
+                                app.input_mode = InputMode::Editing;
+                            }
+                        }
                         _ => {}
                     },
                     InputMode::Editing => match key.code {
                         KeyCode::Esc => {
-                            // Close any modal and clear search
-                            app.clear_search();
-                            match app.active_modal {
-                                app::ActiveModal::AddRecord => app.toggle_add_record_modal(),
-                                _ => app.toggle_add_entity_modal(),
+                            // Close import modal if open
+                            if app.import_state.is_some() {
+                                app.cancel_import();
+                                app.input_mode = InputMode::Normal;
+                            } else {
+                                // Close any other modal and clear search
+                                app.clear_search();
+                                match app.active_modal {
+                                    app::ActiveModal::AddRecord => app.toggle_add_record_modal(),
+                                    _ => app.toggle_add_entity_modal(),
+                                }
                             }
                         }
-                        KeyCode::Enter => match app.active_modal {
-                            app::ActiveModal::AddRecord => app.submit_record(),
-                            _ => app.submit_entity(),
-                        },
+                        KeyCode::Enter => {
+                            // Handle import modal or regular modal
+                            if app.import_state.is_some() {
+                                match app.import_modal_step {
+                                    ImportModalStep::SelectFile => {
+                                        // Load file from input_buffer
+                                        if !app.input_buffer.is_empty() {
+                                            app.set_import_file(app.input_buffer.clone());
+                                            match app.load_import_preview() {
+                                                Ok(()) => {
+                                                    app.input_buffer.clear();
+                                                    app.next_import_modal(); // Advance to Preview
+                                                }
+                                                Err(e) => {
+                                                    // Error will be shown in UI
+                                                    eprintln!("Import error: {}", e);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    ImportModalStep::Preview => {
+                                        // Start import
+                                        app.next_import_modal(); // Advance to Importing
+                                        match app.execute_import() {
+                                            Ok(()) => {
+                                                // Success - modal will show result
+                                            }
+                                            Err(e) => {
+                                                eprintln!("Import execution error: {}", e);
+                                            }
+                                        }
+                                    }
+                                    ImportModalStep::Importing => {
+                                        // Can't advance while importing
+                                    }
+                                    ImportModalStep::Result => {
+                                        // Dismiss result and return to file selection
+                                        app.dismiss_import_result();
+                                    }
+                                }
+                            } else {
+                                // Regular modal handling
+                                match app.active_modal {
+                                    app::ActiveModal::AddRecord => app.submit_record(),
+                                    _ => app.submit_entity(),
+                                }
+                            }
+                        }
+                        KeyCode::Tab => {
+                            // Toggle skip_duplicates in Preview step
+                            if app.import_state.is_some()
+                                && matches!(app.import_modal_step, ImportModalStep::Preview)
+                            {
+                                app.toggle_skip_duplicates();
+                            }
+                        }
                         KeyCode::Up => {
                             // Navigate to previous search result
                             if !app.search_results.is_empty() {

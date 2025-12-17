@@ -136,7 +136,7 @@ pub struct ExportData {
 }
 
 /// Single record for import from CSV/JSON
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ImportRecord {
     pub date: String,                  // ISO 8601 YYYY-MM-DD
     pub account_name: String,          // Account name (lookup)
@@ -160,7 +160,7 @@ impl Default for ImportRecord {
 }
 
 /// Result of import operation
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ImportResult {
     pub imported_count: usize,
     pub skipped_count: usize,
@@ -168,7 +168,7 @@ pub struct ImportResult {
 }
 
 /// Single import error
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ImportError {
     pub row: usize,
     pub reason: String,
@@ -201,7 +201,7 @@ pub enum ImportModalStep {
 }
 
 /// State management for import operations
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ImportState {
     pub file_path: String,
     pub format: ImportFormat,
