@@ -2,101 +2,361 @@
   {
     "id": 1,
     "name": "Salary",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 2,
     "name": "Rent",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 3,
     "name": "Groceries",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 4,
     "name": "Entertainment",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 5,
     "name": "Food & Dining",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 6,
     "name": "Transportation",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 7,
     "name": "Utilities",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 8,
     "name": "Insurance",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 9,
     "name": "Travel",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 10,
     "name": "Health & Fitness",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 11,
     "name": "Shopping",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 12,
     "name": "Software",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 13,
     "name": "Freelance",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 14,
     "name": "Transfer",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 15,
     "name": "Refund",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 16,
     "name": "Reimbursement",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 17,
     "name": "Investment",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 18,
     "name": "Pets",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 19,
     "name": "Electronics",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
   },
   {
     "id": 20,
     "name": "Uncategorized",
-    "parent_id": null
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 21,
+    "name": "Salary",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 22,
+    "name": "Rent",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 23,
+    "name": "Groceries",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 24,
+    "name": "Entertainment",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 25,
+    "name": "Food & Dining",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 26,
+    "name": "Transportation",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 27,
+    "name": "Utilities",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 28,
+    "name": "Insurance",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 29,
+    "name": "Travel",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 30,
+    "name": "Health & Fitness",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 31,
+    "name": "Shopping",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 32,
+    "name": "Software",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 33,
+    "name": "Freelance",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 34,
+    "name": "Transfer",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 35,
+    "name": "Refund",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 36,
+    "name": "Reimbursement",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 37,
+    "name": "Investment",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 38,
+    "name": "Pets",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 39,
+    "name": "Electronics",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 40,
+    "name": "Uncategorized",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 41,
+    "name": "Salary",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 42,
+    "name": "Rent",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 43,
+    "name": "Groceries",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 44,
+    "name": "Entertainment",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 45,
+    "name": "Food & Dining",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 46,
+    "name": "Transportation",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 47,
+    "name": "Utilities",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 48,
+    "name": "Insurance",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 49,
+    "name": "Travel",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 50,
+    "name": "Health & Fitness",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 51,
+    "name": "Shopping",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 52,
+    "name": "Software",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 53,
+    "name": "Freelance",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 54,
+    "name": "Transfer",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 55,
+    "name": "Refund",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 56,
+    "name": "Reimbursement",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 57,
+    "name": "Investment",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 58,
+    "name": "Pets",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 59,
+    "name": "Electronics",
+    "parent_id": null,
+    "nature": "Want"
+  },
+  {
+    "id": 60,
+    "name": "Uncategorized",
+    "parent_id": null,
+    "nature": "Want"
   }
 ]

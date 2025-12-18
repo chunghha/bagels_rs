@@ -241,7 +241,7 @@ let transactions: Vec<TransactionData> = serde_json::from_str(&json_str)?;
 ### Transactions (20 total)
 - Mix of income and expenses
 - Various categories
-- January through February dates
+- October through November dates
 - Amounts range from $12.99 to $5,200.00
 
 ### Budgets (15 total)
@@ -289,4 +289,4 @@ Possible additions for future phases:
 - In actual database usage, `id` is auto-generated (use `None` when creating)
 - Foreign key constraints are enabled (`PRAGMA foreign_keys = ON`)
 - Cascading deletes remove orphaned splits when records are deleted
-- Test data represents a typical user's financial data for January-February 2025
+- Test data represents a typical user's financial data for October-December 2025

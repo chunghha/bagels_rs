@@ -2,7 +2,7 @@
   {
     "record": {
       "id": 20,
-      "date": "2025-02-03",
+      "date": "2025-11-03",
       "payee_id": 17,
       "note": "Grocery shopping"
     },
@@ -21,9 +21,9 @@
   {
     "record": {
       "id": 19,
-      "date": "2025-02-02",
+      "date": "2025-11-02",
       "payee_id": 2,
-      "note": "February rent payment"
+      "note": "November rent payment"
     },
     "splits": [
       {
@@ -40,7 +40,7 @@
   {
     "record": {
       "id": 18,
-      "date": "2025-02-01",
+      "date": "2025-11-01",
       "payee_id": 1,
       "note": "Monthly salary deposit"
     },
@@ -59,7 +59,7 @@
   {
     "record": {
       "id": 17,
-      "date": "2025-01-30",
+      "date": "2025-10-30",
       "payee_id": 16,
       "note": "Coffee and pastry"
     },
@@ -78,7 +78,7 @@
   {
     "record": {
       "id": 16,
-      "date": "2025-01-29",
+      "date": "2025-10-29",
       "payee_id": 15,
       "note": "Annual membership"
     },
@@ -97,7 +97,7 @@
   {
     "record": {
       "id": 15,
-      "date": "2025-01-28",
+      "date": "2025-10-28",
       "payee_id": 14,
       "note": "Wireless headphones"
     },
@@ -116,7 +116,7 @@
   {
     "record": {
       "id": 14,
-      "date": "2025-01-27",
+      "date": "2025-10-27",
       "payee_id": 13,
       "note": "Team lunch"
     },
@@ -135,7 +135,7 @@
   {
     "record": {
       "id": 13,
-      "date": "2025-01-26",
+      "date": "2025-10-26",
       "payee_id": 12,
       "note": "Health insurance premium"
     },
@@ -154,7 +154,7 @@
   {
     "record": {
       "id": 12,
-      "date": "2025-01-25",
+      "date": "2025-10-25",
       "payee_id": 11,
       "note": "Ride to airport"
     },
@@ -173,7 +173,7 @@
   {
     "record": {
       "id": 11,
-      "date": "2025-01-24",
+      "date": "2025-10-24",
       "payee_id": 10,
       "note": "Logo design project"
     },
@@ -192,7 +192,7 @@
   {
     "record": {
       "id": 10,
-      "date": "2025-01-23",
+      "date": "2025-10-23",
       "payee_id": 9,
       "note": "Household supplies"
     },
@@ -211,7 +211,7 @@
   {
     "record": {
       "id": 9,
-      "date": "2025-01-22",
+      "date": "2025-10-22",
       "payee_id": 8,
       "note": "Premium subscription"
     },
@@ -230,7 +230,7 @@
   {
     "record": {
       "id": 8,
-      "date": "2025-01-21",
+      "date": "2025-10-21",
       "payee_id": 7,
       "note": "Transfer from checking"
     },
@@ -249,7 +249,7 @@
   {
     "record": {
       "id": 7,
-      "date": "2025-01-21",
+      "date": "2025-10-21",
       "payee_id": 7,
       "note": "Transfer to savings"
     },
@@ -268,9 +268,9 @@
   {
     "record": {
       "id": 6,
-      "date": "2025-01-20",
+      "date": "2025-10-20",
       "payee_id": 6,
-      "note": "Electric bill - January"
+      "note": "Electric bill - October"
     },
     "splits": [
       {
@@ -287,7 +287,7 @@
   {
     "record": {
       "id": 5,
-      "date": "2025-01-19",
+      "date": "2025-10-19",
       "payee_id": 5,
       "note": "Fuel"
     },
@@ -306,7 +306,7 @@
   {
     "record": {
       "id": 4,
-      "date": "2025-01-18",
+      "date": "2025-10-18",
       "payee_id": 4,
       "note": "Premium subscription - annual"
     },
@@ -325,7 +325,7 @@
   {
     "record": {
       "id": 3,
-      "date": "2025-01-17",
+      "date": "2025-10-17",
       "payee_id": 3,
       "note": "Weekly grocery shopping"
     },
@@ -344,9 +344,9 @@
   {
     "record": {
       "id": 2,
-      "date": "2025-01-16",
+      "date": "2025-10-16",
       "payee_id": 2,
-      "note": "January rent payment"
+      "note": "October rent payment"
     },
     "splits": [
       {
@@ -363,7 +363,7 @@
   {
     "record": {
       "id": 1,
-      "date": "2025-01-15",
+      "date": "2025-10-15",
       "payee_id": 1,
       "note": "Monthly salary deposit"
     },

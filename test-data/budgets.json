@@ -103,5 +103,215 @@
     "category_id": 4,
     "amount": 50000,
     "period": "yearly"
+  },
+  {
+    "id": 16,
+    "name": "Housing",
+    "category_id": 2,
+    "amount": 150000,
+    "period": "monthly"
+  },
+  {
+    "id": 17,
+    "name": "Groceries",
+    "category_id": 3,
+    "amount": 60000,
+    "period": "monthly"
+  },
+  {
+    "id": 18,
+    "name": "Transportation",
+    "category_id": 6,
+    "amount": 30000,
+    "period": "monthly"
+  },
+  {
+    "id": 19,
+    "name": "Entertainment",
+    "category_id": 4,
+    "amount": 20000,
+    "period": "monthly"
+  },
+  {
+    "id": 20,
+    "name": "Dining Out",
+    "category_id": 5,
+    "amount": 40000,
+    "period": "monthly"
+  },
+  {
+    "id": 21,
+    "name": "Utilities",
+    "category_id": 7,
+    "amount": 35000,
+    "period": "monthly"
+  },
+  {
+    "id": 22,
+    "name": "Shopping",
+    "category_id": 11,
+    "amount": 30000,
+    "period": "monthly"
+  },
+  {
+    "id": 23,
+    "name": "Health & Fitness",
+    "category_id": 10,
+    "amount": 25000,
+    "period": "monthly"
+  },
+  {
+    "id": 24,
+    "name": "Software & Subscriptions",
+    "category_id": 12,
+    "amount": 15000,
+    "period": "monthly"
+  },
+  {
+    "id": 25,
+    "name": "Insurance",
+    "category_id": 8,
+    "amount": 60000,
+    "period": "monthly"
+  },
+  {
+    "id": 26,
+    "name": "Travel Fund",
+    "category_id": 9,
+    "amount": 50000,
+    "period": "monthly"
+  },
+  {
+    "id": 27,
+    "name": "Pet Care",
+    "category_id": 18,
+    "amount": 15000,
+    "period": "monthly"
+  },
+  {
+    "id": 28,
+    "name": "Savings Goal",
+    "category_id": 14,
+    "amount": 100000,
+    "period": "monthly"
+  },
+  {
+    "id": 29,
+    "name": "Emergency Buffer",
+    "category_id": 20,
+    "amount": 20000,
+    "period": "monthly"
+  },
+  {
+    "id": 30,
+    "name": "Annual Subscriptions",
+    "category_id": 4,
+    "amount": 50000,
+    "period": "yearly"
+  },
+  {
+    "id": 31,
+    "name": "Housing",
+    "category_id": 2,
+    "amount": 150000,
+    "period": "monthly"
+  },
+  {
+    "id": 32,
+    "name": "Groceries",
+    "category_id": 3,
+    "amount": 60000,
+    "period": "monthly"
+  },
+  {
+    "id": 33,
+    "name": "Transportation",
+    "category_id": 6,
+    "amount": 30000,
+    "period": "monthly"
+  },
+  {
+    "id": 34,
+    "name": "Entertainment",
+    "category_id": 4,
+    "amount": 20000,
+    "period": "monthly"
+  },
+  {
+    "id": 35,
+    "name": "Dining Out",
+    "category_id": 5,
+    "amount": 40000,
+    "period": "monthly"
+  },
+  {
+    "id": 36,
+    "name": "Utilities",
+    "category_id": 7,
+    "amount": 35000,
+    "period": "monthly"
+  },
+  {
+    "id": 37,
+    "name": "Shopping",
+    "category_id": 11,
+    "amount": 30000,
+    "period": "monthly"
+  },
+  {
+    "id": 38,
+    "name": "Health & Fitness",
+    "category_id": 10,
+    "amount": 25000,
+    "period": "monthly"
+  },
+  {
+    "id": 39,
+    "name": "Software & Subscriptions",
+    "category_id": 12,
+    "amount": 15000,
+    "period": "monthly"
+  },
+  {
+    "id": 40,
+    "name": "Insurance",
+    "category_id": 8,
+    "amount": 60000,
+    "period": "monthly"
+  },
+  {
+    "id": 41,
+    "name": "Travel Fund",
+    "category_id": 9,
+    "amount": 50000,
+    "period": "monthly"
+  },
+  {
+    "id": 42,
+    "name": "Pet Care",
+    "category_id": 18,
+    "amount": 15000,
+    "period": "monthly"
+  },
+  {
+    "id": 43,
+    "name": "Savings Goal",
+    "category_id": 14,
+    "amount": 100000,
+    "period": "monthly"
+  },
+  {
+    "id": 44,
+    "name": "Emergency Buffer",
+    "category_id": 20,
+    "amount": 20000,
+    "period": "monthly"
+  },
+  {
+    "id": 45,
+    "name": "Annual Subscriptions",
+    "category_id": 4,
+    "amount": 50000,
+    "period": "yearly"
   }
 ]
